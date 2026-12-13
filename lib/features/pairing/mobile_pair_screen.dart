@@ -6,6 +6,8 @@ import '../../l10n/app_language.dart';
 import '../../data/inventory_repository.dart';
 import '../../models/app_user.dart';
 import '../../models/pairing_session.dart';
+import '../../theme/status_colors.dart';
+import '../mobile/mobile_ui.dart';
 import '../scan/scan_screen.dart';
 
 enum _PairActionMode {
@@ -263,151 +265,192 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Sambungkan pemindai'))),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: <Widget>[
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: <Color>[Color(0xFF6D52F5), Color(0xFF5B39EA)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  tr('Gunakan ponsel sebagai pemindai'),
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  tr('Ponsel dapat memindai, tetapi tidak dapat meminjam atau mengembalikan sendiri. Sesi PC di ruang peralatan harus menyetujui aksinya.'),
-                  style: const TextStyle(height: 1.5, color: Color(0xFFF0ECFF)),
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
-                  ),
-                  child: Text(
-                    tr('Masuk sebagai {name}', {'name': widget.currentUser.name}),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: _connectByDesktopQr,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFE58F2A),
-                    foregroundColor: const Color(0xFF183A37),
-                    minimumSize: const Size.fromHeight(52),
-                  ),
-                  icon: const Icon(Icons.qr_code_scanner_rounded),
-                  label: Text(tr('Pindai QR desktop')),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  tr('Alternatif: masukkan kode sambungan desktop secara manual jika kamera tidak dapat memindai QR.'),
-                  style: const TextStyle(height: 1.5, color: Color(0xFFF0ECFF)),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _sessionController,
-                  style: const TextStyle(color: Color(0xFF183A37), fontWeight: FontWeight.w700),
-                  decoration: InputDecoration(
-                    hintText: tr('Masukkan kode sambungan dari PC'),
-                    hintStyle: const TextStyle(color: Color(0xFF6A738A)),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: _connect,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF5B39EA),
-                  ),
-                  child: Text(tr('Sambungkan ke sesi PC')),
-                ),
-                if (_statusText != null) ...<Widget>[
-                  const SizedBox(height: 12),
-                  Text(
-                    _statusText!,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (_session != null) ...<Widget>[
-            const SizedBox(height: 16),
-            _PhoneSessionCard(session: _session!),
-          ],
-          const SizedBox(height: 16),
-          if (_isConnected) ...<Widget>[
-            _ModePicker(
-              selectedMode: _selectedMode,
-              isUpdating: _isSettingMode,
-              onSelected: _selectMode,
-            ),
-            const SizedBox(height: 16),
-          ],
-          FilledButton.icon(
-            onPressed: _isConnected && !_isBusy && _selectedMode != null ? _scanForPc : null,
-            icon: const Icon(Icons.qr_code_scanner_rounded),
-            label: Text(
-              _isBusy
-                  ? tr('Mengirim pindaian...')
-                  : _selectedMode == _PairActionMode.returnItem
-                      ? tr('Pindai barang untuk dikembalikan')
+    return Theme(
+      data: mobileTheme(context),
+      child: Builder(
+        builder: (context) {
+          final p = MobilePalette.of(context);
+          final scanLabel = _isBusy
+              ? tr('Mengirim pindaian...')
+              : _selectedMode == _PairActionMode.returnItem
+                  ? tr('Pindai barang untuk dikembalikan')
                   : _selectedMode == _PairActionMode.borrow
-                          ? tr('Pindai barang untuk dipinjam')
-                          : _selectedMode == _PairActionMode.registerItem
-                              ? tr('Pindai QR untuk barang baru')
-                              : tr('Pilih pinjam, kembali, atau daftar terlebih dahulu'),
+                      ? tr('Pindai barang untuk dipinjam')
+                      : _selectedMode == _PairActionMode.registerItem
+                          ? tr('Pindai QR untuk barang baru')
+                          : tr('Pilih pinjam, kembali, atau daftar terlebih dahulu');
+          return Scaffold(
+            backgroundColor: p.page,
+            body: MobileBackdrop(
+              child: SafeArea(
+                child: Column(
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: MobileTopBar(
+                        title: tr('Sambungkan pemindai'),
+                        onBack: () => Navigator.of(context).maybePop(),
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
+                        children: <Widget>[
+                          SoftCard(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                const IconTile(icon: Icons.phonelink_setup_rounded, tone: MobileTone.lilac),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      Text(tr('Gunakan ponsel sebagai pemindai'), style: mText(context, 15, weight: FontWeight.w600)),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        tr('Ponsel dapat memindai, tetapi tidak dapat meminjam atau mengembalikan sendiri. Sesi PC di ruang peralatan harus menyetujui aksinya.'),
+                                        style: mText(context, 12.5, color: p.muted, height: 1.5),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        tr('Masuk sebagai {name}', {'name': widget.currentUser.name}),
+                                        style: mText(context, 12, weight: FontWeight.w500, color: p.primary),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          FieldCard(
+                            label: tr('Kode sambungan'),
+                            leading: const IconTile(icon: Icons.qr_code_2_rounded, tone: MobileTone.pink, size: 30),
+                            trailing: IconButton(
+                              tooltip: tr('Pindai QR desktop'),
+                              onPressed: _connectByDesktopQr,
+                              icon: Icon(Icons.qr_code_scanner_rounded, color: p.primary),
+                            ),
+                            child: TextField(
+                              controller: _sessionController,
+                              enabled: !_isConnected,
+                              textCapitalization: TextCapitalization.characters,
+                              onSubmitted: (_) => _connect(),
+                              style: mText(context, 15, weight: FontWeight.w500),
+                              decoration: InputDecoration(
+                                isDense: true,
+                                filled: false,
+                                contentPadding: EdgeInsets.zero,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                disabledBorder: InputBorder.none,
+                                hintText: tr('Masukkan kode sambungan dari PC'),
+                              ),
+                            ),
+                          ),
+                          if (!_isConnected) ...<Widget>[
+                            const SizedBox(height: 10),
+                            Text(
+                              tr('Alternatif: masukkan kode sambungan desktop secara manual jika kamera tidak dapat memindai QR.'),
+                              style: mText(context, 12, color: p.muted, height: 1.5),
+                            ),
+                            const SizedBox(height: 14),
+                            OutlinedButton.icon(
+                              onPressed: _connectByDesktopQr,
+                              icon: const Icon(Icons.qr_code_scanner_rounded),
+                              label: Text(tr('Pindai QR desktop')),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: p.primary,
+                                backgroundColor: p.primarySoft,
+                                side: BorderSide.none,
+                                minimumSize: const Size.fromHeight(52),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                textStyle: mText(context, 15, weight: FontWeight.w600),
+                              ),
+                            ),
+                          ],
+                          if (_statusText != null) ...<Widget>[
+                            const SizedBox(height: 16),
+                            SoftCard(
+                              color: p.primarySoft,
+                              child: Row(
+                                children: <Widget>[
+                                  Icon(Icons.info_rounded, color: p.primary, size: 20),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      _statusText!,
+                                      style: mText(context, 13, weight: FontWeight.w500, color: p.primary, height: 1.45),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          if (_session != null) ...<Widget>[
+                            const SizedBox(height: 22),
+                            SectionTitle(title: tr('Sambungan saat ini')),
+                            const SizedBox(height: 12),
+                            _PhoneSessionCard(session: _session!),
+                          ],
+                          if (_isConnected) ...<Widget>[
+                            const SizedBox(height: 22),
+                            _ModePicker(
+                              selectedMode: _selectedMode,
+                              isUpdating: _isSettingMode,
+                              onSelected: _selectMode,
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: TextButton.icon(
+                                    onPressed: _refreshSession,
+                                    icon: const Icon(Icons.refresh_rounded),
+                                    label: Text(tr('Perbarui status sambungan'), textAlign: TextAlign.center),
+                                    style: TextButton.styleFrom(foregroundColor: p.primary, textStyle: mText(context, 13, weight: FontWeight.w500)),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: TextButton.icon(
+                                    onPressed: _disconnect,
+                                    icon: const Icon(Icons.link_off_rounded),
+                                    label: Text(tr('Putuskan ponsel'), textAlign: TextAlign.center),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: StatusColors.of(context).overdue,
+                                      textStyle: mText(context, 13, weight: FontWeight.w500),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 8, 22, 16),
+                      child: _isConnected
+                          ? MobilePrimaryButton(
+                              label: scanLabel,
+                              icon: Icons.qr_code_scanner_rounded,
+                              busy: _isBusy,
+                              onPressed: _selectedMode != null ? _scanForPc : null,
+                            )
+                          : MobilePrimaryButton(
+                              label: tr('Sambungkan ke sesi PC'),
+                              trailingIcon: Icons.arrow_forward_rounded,
+                              onPressed: _connect,
+                            ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-              backgroundColor: const Color(0xFFE58F2A),
-              foregroundColor: const Color(0xFF183A37),
-            ),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _isConnected ? _refreshSession : null,
-            icon: const Icon(Icons.refresh_rounded),
-            label: Text(tr('Perbarui status sambungan')),
-          ),
-          if (_isConnected) ...<Widget>[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _disconnect,
-              icon: const Icon(Icons.link_off_rounded),
-              label: Text(tr('Putuskan ponsel')),
-            ),
-          ],
-        ],
+          );
+        },
       ),
     );
   }
@@ -435,39 +478,39 @@ class _PhoneSessionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Theme.of(context).colorScheme.outline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            tr('Sambungan saat ini'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 12),
-          Text(tr('Kode sambungan: {code}', {'code': session.code}), style: const TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          Text('Status: $_statusLabel'),
-          const SizedBox(height: 8),
-          Text(
-            session.connectedDeviceName == null
-                ? tr('Desktop belum melaporkan perangkat.')
-                : tr('Tersambung sebagai: {device}', {'device': session.connectedDeviceName}),
-          ),
-          const SizedBox(height: 8),
-          Text(
+    final p = MobilePalette.of(context);
+    Widget value(String text, {Color? color}) =>
+        Text(text, style: mText(context, 14, weight: FontWeight.w500, color: color));
+    return Column(
+      children: <Widget>[
+        FieldCard(
+          label: 'Status',
+          leading: const IconTile(icon: Icons.wifi_tethering_rounded, tone: MobileTone.blue, size: 30),
+          child: value(_statusLabel, color: p.primary),
+        ),
+        const SizedBox(height: 12),
+        FieldCard(
+          label: tr('Kode sambungan'),
+          leading: const IconTile(icon: Icons.tag_rounded, tone: MobileTone.lilac, size: 30),
+          child: value(session.code),
+        ),
+        const SizedBox(height: 12),
+        FieldCard(
+          label: tr('Perangkat tersambung'),
+          leading: const IconTile(icon: Icons.smartphone_rounded, tone: MobileTone.pink, size: 30),
+          child: value(session.connectedDeviceName ?? tr('Desktop belum melaporkan perangkat.')),
+        ),
+        const SizedBox(height: 12),
+        FieldCard(
+          label: tr('Pindaian terakhir'),
+          leading: const IconTile(icon: Icons.qr_code_rounded, tone: MobileTone.orange, size: 30),
+          child: value(
             session.lastScannedQr == null || session.lastScannedQr!.isEmpty
                 ? tr('Belum ada QR yang dikirim dari ponsel ini.')
-                : tr('QR terakhir dikirim: {qr}', {'qr': session.lastScannedQr}),
-            style: const TextStyle(fontWeight: FontWeight.w700),
+                : session.lastScannedQr!,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -485,91 +528,69 @@ class _ModePicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Theme.of(context).colorScheme.outline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            tr('Pilih aksi'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            tr('Pilih aksi sebelum memindai agar desktop dapat menempatkan QR ke alur pinjam, kembali, atau daftar yang tepat.'),
-            style: const TextStyle(height: 1.5),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: ChoiceChip(
-                  label: Text(tr('Pinjam')),
-                  selected: selectedMode == _PairActionMode.borrow,
-                  onSelected: isUpdating ? null : (_) => onSelected(_PairActionMode.borrow),
-                  selectedColor: const Color(0xFF5B39EA),
-                  labelStyle: TextStyle(
-                    color: selectedMode == _PairActionMode.borrow ? Colors.white : Theme.of(context).colorScheme.onSurface,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  side: BorderSide.none,
-                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-                  materialTapTargetSize: MaterialTapTargetSize.padded,
+    final p = MobilePalette.of(context);
+    Widget option(_PairActionMode mode, IconData icon, MobileTone tone, String label) {
+      final selected = selectedMode == mode;
+      return Expanded(
+        child: Semantics(
+          selected: selected,
+          button: true,
+          child: Material(
+            color: selected ? p.primarySoft : p.card,
+            borderRadius: BorderRadius.circular(15),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(15),
+              onTap: isUpdating ? null : () => onSelected(mode),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 96),
+                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: selected ? p.primary : Colors.transparent, width: 2),
+                  boxShadow: <BoxShadow>[BoxShadow(color: p.cardShadow, blurRadius: 24, offset: const Offset(0, 4))],
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    IconTile(icon: icon, tone: tone, size: 38),
+                    const SizedBox(height: 10),
+                    Text(
+                      label,
+                      style: mText(context, 13.5, weight: FontWeight.w600, color: selected ? p.primary : p.ink),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ChoiceChip(
-                  label: Text(tr('Kembali')),
-                  selected: selectedMode == _PairActionMode.returnItem,
-                  onSelected: isUpdating ? null : (_) => onSelected(_PairActionMode.returnItem),
-                  selectedColor: const Color(0xFFE58F2A),
-                  labelStyle: TextStyle(
-                    color: selectedMode == _PairActionMode.returnItem
-                        ? const Color(0xFF183A37)
-                        : Theme.of(context).colorScheme.onSurface,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  side: BorderSide.none,
-                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-                  materialTapTargetSize: MaterialTapTargetSize.padded,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ChoiceChip(
-                  label: Text(tr('Daftar')),
-                  selected: selectedMode == _PairActionMode.registerItem,
-                  onSelected: isUpdating ? null : (_) => onSelected(_PairActionMode.registerItem),
-                  selectedColor: const Color(0xFF16C098),
-                  labelStyle: TextStyle(
-                    color: selectedMode == _PairActionMode.registerItem ? Colors.white : Theme.of(context).colorScheme.onSurface,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  side: BorderSide.none,
-                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-                  materialTapTargetSize: MaterialTapTargetSize.padded,
-                ),
-              ),
-            ],
+            ),
           ),
-          if (isUpdating) ...<Widget>[
-            const SizedBox(height: 12),
-            const LinearProgressIndicator(),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SectionTitle(title: tr('Pilih aksi')),
+        const SizedBox(height: 6),
+        Text(
+          tr('Pilih aksi sebelum memindai agar desktop dapat menempatkan QR ke alur pinjam, kembali, atau daftar yang tepat.'),
+          style: mText(context, 12.5, color: p.muted, height: 1.5),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: <Widget>[
+            option(_PairActionMode.borrow, Icons.north_east_rounded, MobileTone.orange, tr('Pinjam')),
+            const SizedBox(width: 10),
+            option(_PairActionMode.returnItem, Icons.south_west_rounded, MobileTone.blue, tr('Kembali')),
+            const SizedBox(width: 10),
+            option(_PairActionMode.registerItem, Icons.add_box_rounded, MobileTone.lilac, tr('Daftar')),
           ],
+        ),
+        if (isUpdating) ...<Widget>[
+          const SizedBox(height: 12),
+          LinearProgressIndicator(color: p.primary, backgroundColor: p.primarySoft),
         ],
-      ),
+      ],
     );
   }
 }

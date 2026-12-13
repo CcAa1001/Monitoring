@@ -11,6 +11,7 @@ import '../../models/item.dart';
 import '../../models/movement_record.dart';
 import '../../theme/status_colors.dart';
 import '../pairing/mobile_pair_screen.dart';
+import 'mobile_ui.dart';
 
 class MobileMonitoringScreen extends StatefulWidget {
   const MobileMonitoringScreen({
@@ -32,11 +33,19 @@ class MobileMonitoringScreen extends StatefulWidget {
   State<MobileMonitoringScreen> createState() => _MobileMonitoringScreenState();
 }
 
+/// View-only filter for the Items tab.
+enum _ItemFilter { all, available, borrowed, overdue }
+
 class _MobileMonitoringScreenState extends State<MobileMonitoringScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _searchController = TextEditingController();
   late Future<_MobileData> _future;
   int _selectedIndex = 0;
   StreamSubscription<void>? _inventorySubscription;
+  _ItemFilter _itemFilter = _ItemFilter.all;
+
+  /// Movements tab day filter; null shows every day.
+  DateTime? _movementDay;
 
   @override
   void initState() {
@@ -97,317 +106,368 @@ class _MobileMonitoringScreenState extends State<MobileMonitoringScreen> {
     await _refresh();
   }
 
+  void _goToTab(int index, {_ItemFilter? filter}) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _selectedIndex = index;
+      if (filter != null) _itemFilter = filter;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_pageTitle),
-      ),
-      drawer: Drawer(
-        child: SafeArea(
-          child: Column(
-            children: <Widget>[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: <Color>[Color(0xFF6D52F5), Color(0xFF5B39EA)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.only(
-                    bottomLeft: Radius.circular(28),
-                    bottomRight: Radius.circular(28),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    CircleAvatar(
-                      radius: 28,
-                      backgroundColor: Colors.white.withValues(alpha: 0.18),
-                      foregroundColor: Colors.white,
-                      child: Text(
-                        widget.currentUser.name.isEmpty ? 'U' : widget.currentUser.name.substring(0, 1).toUpperCase(),
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 22),
+    return Theme(
+      data: mobileTheme(context),
+      child: Builder(
+        builder: (context) {
+          final p = MobilePalette.of(context);
+          return Scaffold(
+            key: _scaffoldKey,
+            backgroundColor: p.page,
+            extendBody: true,
+            drawer: _MobileMenuDrawer(
+              currentUser: widget.currentUser,
+              themeMode: widget.themeMode,
+              onPair: () async {
+                Navigator.of(context).pop();
+                await _openPairing();
+              },
+              onToggleTheme: () {
+                Navigator.of(context).pop();
+                widget.onToggleTheme();
+              },
+              onRefresh: () async {
+                Navigator.of(context).pop();
+                await _refresh();
+              },
+              onLogout: widget.onLogout,
+            ),
+            body: MobileBackdrop(
+              child: SafeArea(
+                bottom: false,
+                child: FutureBuilder<_MobileData>(
+                  future: _future,
+                  builder: (context, snapshot) {
+                    if (!snapshot.hasData) {
+                      return Center(child: CircularProgressIndicator(color: p.primary));
+                    }
+                    return RefreshIndicator(
+                      color: p.primary,
+                      onRefresh: _refresh,
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(22, 12, 22, 120),
+                        children: _buildTab(context, snapshot.data!),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      widget.currentUser.name,
-                      style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${widget.currentUser.badgeId} | ${widget.currentUser.role.label}',
-                      style: const TextStyle(color: Color(0xFFF0ECFF), fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.dashboard_rounded),
-                title: Text(tr('Ringkasan')),
-                selected: _selectedIndex == 0,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  setState(() {
-                    _selectedIndex = 0;
-                  });
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.inventory_2_rounded),
-                title: Text(tr('Barang')),
-                selected: _selectedIndex == 1,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  setState(() {
-                    _selectedIndex = 1;
-                  });
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.history_rounded),
-                title: Text(tr('Pergerakan')),
-                selected: _selectedIndex == 2,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  setState(() {
-                    _selectedIndex = 2;
-                  });
-                },
-              ),
-              const Divider(),
-              ListTile(
-                leading: const Icon(Icons.phonelink_setup_rounded),
-                title: Text(tr('Sambungkan pemindai')),
-                onTap: () async {
-                  Navigator.of(context).pop();
-                  await _openPairing();
-                },
-              ),
-              ListTile(
-                leading: Icon(widget.themeMode == ThemeMode.dark ? Icons.light_mode_rounded : Icons.dark_mode_rounded),
-                title: Text(tr('Ganti tema')),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  widget.onToggleTheme();
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.translate_rounded),
-                title: Text(tr('Bahasa')),
-                trailing: Text(
-                  isEnglish ? 'English' : 'Bahasa Indonesia',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                onTap: toggleAppLanguage,
-              ),
-              ListTile(
-                leading: const Icon(Icons.refresh_rounded),
-                title: Text(tr('Muat ulang data')),
-                onTap: () async {
-                  Navigator.of(context).pop();
-                  await _refresh();
-                },
-              ),
-              const Spacer(),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: widget.onLogout,
-                    icon: const Icon(Icons.logout_rounded),
-                    label: Text(tr('Keluar')),
-                  ),
+                    );
+                  },
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
-      body: FutureBuilder<_MobileData>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          final data = snapshot.data!;
-          final readyCount = data.items.where((item) => item.status == ItemStatus.available).length;
-          final outCount = data.items.where((item) => item.status == ItemStatus.borrowed).length;
-          final overdueCount = data.items.where((item) => item.isOverdue).length;
-          final query = _searchController.text.trim().toLowerCase();
-          final filteredItems = data.items.where((item) {
-            if (query.isEmpty) return true;
-            return item.name.toLowerCase().contains(query) ||
-                item.qrCode.toLowerCase().contains(query) ||
-                (item.serialNumber ?? '').toLowerCase().contains(query) ||
-                (item.brand ?? '').toLowerCase().contains(query) ||
-                (item.model ?? '').toLowerCase().contains(query) ||
-                (item.condition ?? '').toLowerCase().contains(query) ||
-                item.currentLocation.toLowerCase().contains(query) ||
-                item.category.toLowerCase().contains(query);
-          }).toList();
-          final filteredMovements = data.movements.where((record) {
-            if (query.isEmpty) return true;
-            return record.itemName.toLowerCase().contains(query) ||
-                record.itemQrCode.toLowerCase().contains(query) ||
-                record.actorName.toLowerCase().contains(query) ||
-                record.fromLocation.toLowerCase().contains(query) ||
-                record.toLocation.toLowerCase().contains(query) ||
-                (record.description ?? '').toLowerCase().contains(query);
-          }).toList();
-
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              children: <Widget>[
-                if (_selectedIndex == 0) ...<Widget>[
-                  _MobileHeroCard(
-                    currentUser: widget.currentUser,
-                    readyCount: readyCount,
-                    outCount: outCount,
-                    overdueCount: overdueCount,
-                    onPair: _openPairing,
-                  ),
-                  const SizedBox(height: 18),
-                  _MobileSectionTitle(
-                    title: tr('Status singkat'),
-                    caption: tr('Jumlah barang berdasarkan status.'),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: _MobileSummaryCard(
-                          title: tr('Tersedia'),
-                          value: '$readyCount',
-                          icon: Icons.inventory_2_rounded,
-                          accent: StatusColors.of(context).available,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _MobileSummaryCard(
-                          title: tr('Dipinjam'),
-                          value: '$outCount',
-                          icon: Icons.call_made_rounded,
-                          accent: StatusColors.of(context).borrowed,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _MobileSummaryCard(
-                          title: tr('Terlambat'),
-                          value: '$overdueCount',
-                          icon: Icons.warning_amber_rounded,
-                          accent: StatusColors.of(context).overdue,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  _MobileSectionTitle(
-                    title: tr('Pergerakan terbaru'),
-                    caption: tr('Aktivitas terbaru di seluruh alur peralatan.'),
-                  ),
-                  const SizedBox(height: 10),
-                  ...data.movements.take(5).map(
-                        (record) => _MobileMovementCard(record: record),
-                      ),
-                ],
-                if (_selectedIndex != 0) ...<Widget>[
-                  TextField(
-                    controller: _searchController,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      hintText: _selectedIndex == 1
-                          ? tr('Cari barang, QR, nomor seri, merek, model, kategori, atau lokasi')
-                          : tr('Cari barang, pelaku, kode QR, lokasi, atau keterangan'),
-                      suffixIcon: query.isEmpty
-                          ? null
-                          : IconButton(
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() {});
-                              },
-                              icon: const Icon(Icons.close_rounded),
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                ],
-                if (_selectedIndex == 1) ...<Widget>[
-                  _MobileSectionTitle(
-                    title: tr('Barang'),
-                    caption: tr('{count} barang ditampilkan', {'count': filteredItems.length}),
-                  ),
-                  const SizedBox(height: 10),
-                  if (filteredItems.isEmpty)
-                    _MobileEmptyState(
-                      text: tr('Belum ada barang yang cocok dengan pencarian. Coba nama barang, kode QR, nomor seri, merek, model, kategori, atau lokasi.'),
-                    )
-                  else
-                    ...filteredItems.map((item) => _MobileItemCard(item: item)),
-                ],
-                if (_selectedIndex == 2) ...<Widget>[
-                  _MobileSectionTitle(
-                    title: tr('Riwayat pergerakan'),
-                    caption: tr('{count} catatan pergerakan yang cocok', {'count': filteredMovements.length}),
-                  ),
-                  const SizedBox(height: 10),
-                  if (filteredMovements.isEmpty)
-                    _MobileEmptyState(
-                      text: tr('Belum ada pergerakan yang cocok dengan pencarian. Coba nama barang, kode QR, pelaku, atau lokasi.'),
-                    )
-                  else
-                    ...filteredMovements.map((record) => _MobileMovementCard(record: record)),
-                ],
+            ),
+            bottomNavigationBar: MobileBottomBar(
+              selectedIndex: _selectedIndex,
+              centerTooltip: tr('Sambungkan pemindai'),
+              onCenterTap: _openPairing,
+              onSelected: (index) {
+                if (index == 3) {
+                  _scaffoldKey.currentState?.openDrawer();
+                  return;
+                }
+                _goToTab(index);
+              },
+              items: <MobileNavItem>[
+                MobileNavItem(icon: Icons.home_outlined, selectedIcon: Icons.home_rounded, label: tr('Ringkasan')),
+                MobileNavItem(icon: Icons.inventory_2_outlined, selectedIcon: Icons.inventory_2_rounded, label: tr('Barang')),
+                MobileNavItem(icon: Icons.event_note_outlined, selectedIcon: Icons.event_note_rounded, label: tr('Pergerakan')),
+                MobileNavItem(icon: Icons.person_outline_rounded, selectedIcon: Icons.person_rounded, label: tr('Profil')),
               ],
             ),
           );
         },
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) {
-          HapticFeedback.selectionClick();
-          setState(() {
-            _selectedIndex = index;
-          });
-        },
-        destinations: <NavigationDestination>[
-          NavigationDestination(icon: const Icon(Icons.dashboard_rounded), label: tr('Ringkasan')),
-          NavigationDestination(icon: const Icon(Icons.inventory_2_rounded), label: tr('Barang')),
-          NavigationDestination(icon: const Icon(Icons.history_rounded), label: tr('Pergerakan')),
-        ],
-      ),
-      floatingActionButton: _selectedIndex == 0
-          ? FloatingActionButton.extended(
-              onPressed: _openPairing,
-              icon: const Icon(Icons.phonelink_setup_rounded),
-              label: Text(tr('Sambungkan')),
-            )
-          : null,
     );
   }
 
-  String get _pageTitle {
+  List<Widget> _buildTab(BuildContext context, _MobileData data) {
+    final query = _searchController.text.trim().toLowerCase();
     switch (_selectedIndex) {
-      case 0:
-        return tr('Ringkasan');
       case 1:
-        return tr('Barang');
+        return _buildItemsTab(context, data, query);
       case 2:
-        return tr('Pergerakan');
+        return _buildMovementsTab(context, data, query);
+      default:
+        return _buildHomeTab(context, data);
     }
-    return tr('Ringkasan');
+  }
+
+  // ---------------------------------------------------------------- Home tab
+
+  List<Widget> _buildHomeTab(BuildContext context, _MobileData data) {
+    final p = MobilePalette.of(context);
+    final readyCount = data.items.where((item) => item.status == ItemStatus.available).length;
+    final overdueCount = data.items.where((item) => item.isOverdue).length;
+    final onLoan = data.items.where((item) => item.status == ItemStatus.borrowed).toList()
+      ..sort((a, b) {
+        // Overdue first, then the soonest due date, then name.
+        if (a.isOverdue != b.isOverdue) return a.isOverdue ? -1 : 1;
+        final ad = a.expectedReturnAt;
+        final bd = b.expectedReturnAt;
+        if (ad != null && bd != null) return ad.compareTo(bd);
+        if (ad != null) return -1;
+        if (bd != null) return 1;
+        return a.name.compareTo(b.name);
+      });
+
+    final categories = <String, List<Item>>{};
+    for (final item in data.items) {
+      final key = item.category.trim().isEmpty ? tr('Tanpa kategori') : item.category.trim();
+      categories.putIfAbsent(key, () => <Item>[]).add(item);
+    }
+    final categoryNames = categories.keys.toList()..sort();
+
+    return <Widget>[
+      _HomeHeader(
+        user: widget.currentUser,
+        overdueCount: overdueCount,
+        onAvatarTap: () => _scaffoldKey.currentState?.openDrawer(),
+        onBellTap: () => _goToTab(1, filter: _ItemFilter.overdue),
+      ),
+      const SizedBox(height: 24),
+      _HeroCard(
+        readyCount: readyCount,
+        totalCount: data.items.length,
+        onViewItems: () => _goToTab(1, filter: _ItemFilter.all),
+      ),
+      const SizedBox(height: 28),
+      SectionTitle(title: tr('Sedang Dipinjam'), count: onLoan.length),
+      const SizedBox(height: 14),
+      if (onLoan.isEmpty)
+        SoftCard(
+          child: Row(
+            children: <Widget>[
+              const IconTile(icon: Icons.check_circle_rounded, tone: MobileTone.blue),
+              const SizedBox(width: 14),
+              Expanded(child: Text(tr('Semua barang ada di rak.'), style: mText(context, 14, color: p.muted))),
+            ],
+          ),
+        )
+      else
+        SizedBox(
+          height: 128,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            itemCount: onLoan.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 14),
+            itemBuilder: (context, index) => _LoanCard(item: onLoan[index]),
+          ),
+        ),
+      const SizedBox(height: 28),
+      SectionTitle(title: tr('Kategori'), count: categoryNames.length),
+      const SizedBox(height: 14),
+      if (categoryNames.isEmpty)
+        SoftCard(child: Text(tr('Belum ada barang.'), style: mText(context, 14, color: p.muted)))
+      else
+        ...categoryNames.map(
+          (name) => Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: _CategoryRow(name: name, items: categories[name]!),
+          ),
+        ),
+      const SizedBox(height: 14),
+      SectionTitle(
+        title: tr('Pergerakan terbaru'),
+        trailing: TextButton(
+          onPressed: () => _goToTab(2),
+          style: TextButton.styleFrom(foregroundColor: p.primary, textStyle: mText(context, 13, weight: FontWeight.w500)),
+          child: Text(tr('Lihat semua')),
+        ),
+      ),
+      const SizedBox(height: 8),
+      if (data.movements.isEmpty)
+        SoftCard(child: Text(tr('Belum ada pergerakan.'), style: mText(context, 14, color: p.muted)))
+      else
+        ...data.movements.take(3).map(
+              (record) => Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: _MovementCard(record: record),
+              ),
+            ),
+    ];
+  }
+
+  // --------------------------------------------------------------- Items tab
+
+  List<Widget> _buildItemsTab(BuildContext context, _MobileData data, String query) {
+    final p = MobilePalette.of(context);
+    final searched = data.items.where((item) {
+      if (query.isEmpty) return true;
+      return item.name.toLowerCase().contains(query) ||
+          item.qrCode.toLowerCase().contains(query) ||
+          (item.serialNumber ?? '').toLowerCase().contains(query) ||
+          (item.brand ?? '').toLowerCase().contains(query) ||
+          (item.model ?? '').toLowerCase().contains(query) ||
+          (item.condition ?? '').toLowerCase().contains(query) ||
+          item.currentLocation.toLowerCase().contains(query) ||
+          item.category.toLowerCase().contains(query);
+    }).toList();
+    final filteredItems = searched.where((item) {
+      switch (_itemFilter) {
+        case _ItemFilter.all:
+          return true;
+        case _ItemFilter.available:
+          return item.status == ItemStatus.available;
+        case _ItemFilter.borrowed:
+          return item.status == ItemStatus.borrowed;
+        case _ItemFilter.overdue:
+          return item.isOverdue;
+      }
+    }).toList();
+
+    Widget pill(_ItemFilter filter, String label) => Expanded(
+          child: PillChip(
+            label: label,
+            expand: true,
+            selected: _itemFilter == filter,
+            onTap: () => setState(() => _itemFilter = filter),
+          ),
+        );
+
+    return <Widget>[
+      MobileTopBar(title: tr('Barang')),
+      const SizedBox(height: 12),
+      _SearchField(
+        controller: _searchController,
+        hint: tr('Cari barang, QR, nomor seri, merek, model, kategori, atau lokasi'),
+        onChanged: () => setState(() {}),
+      ),
+      const SizedBox(height: 8),
+      // Four equal segments that always fit the width, so every pill stays tappable.
+      Row(
+        children: <Widget>[
+          pill(_ItemFilter.all, tr('Semua')),
+          const SizedBox(width: 8),
+          pill(_ItemFilter.available, tr('Tersedia')),
+          const SizedBox(width: 8),
+          pill(_ItemFilter.borrowed, tr('Dipinjam')),
+          const SizedBox(width: 8),
+          pill(_ItemFilter.overdue, tr('Terlambat')),
+        ],
+      ),
+      const SizedBox(height: 4),
+      Text(
+        tr('{count} barang ditampilkan', {'count': filteredItems.length}),
+        style: mText(context, 12, color: p.muted),
+      ),
+      const SizedBox(height: 14),
+      if (filteredItems.isEmpty)
+        SoftCard(
+          child: Text(
+            query.isNotEmpty
+                ? tr('Belum ada barang yang cocok dengan pencarian. Coba nama barang, kode QR, nomor seri, merek, model, kategori, atau lokasi.')
+                : tr('Tidak ada barang dengan status ini.'),
+            style: mText(context, 14, color: p.muted, height: 1.5),
+          ),
+        )
+      else
+        ...filteredItems.map(
+          (item) => Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: _ItemCard(item: item),
+          ),
+        ),
+    ];
+  }
+
+  // ----------------------------------------------------------- Movements tab
+
+  List<Widget> _buildMovementsTab(BuildContext context, _MobileData data, String query) {
+    final p = MobilePalette.of(context);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final days = List<DateTime>.generate(7, (i) => today.subtract(Duration(days: 6 - i)));
+    bool sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+
+    final filteredMovements = data.movements.where((record) {
+      if (_movementDay != null && !sameDay(record.createdAt, _movementDay!)) return false;
+      if (query.isEmpty) return true;
+      return record.itemName.toLowerCase().contains(query) ||
+          record.itemQrCode.toLowerCase().contains(query) ||
+          record.actorName.toLowerCase().contains(query) ||
+          record.fromLocation.toLowerCase().contains(query) ||
+          record.toLocation.toLowerCase().contains(query) ||
+          (record.description ?? '').toLowerCase().contains(query);
+    }).toList();
+
+    return <Widget>[
+      MobileTopBar(title: tr('Pergerakan')),
+      const SizedBox(height: 12),
+      SizedBox(
+        height: 88,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            // "All" stays pinned on the left; the days scroll, newest on the right.
+            _DayCard(
+              topLabel: '',
+              mainLabel: tr('Semua'),
+              bottomLabel: '',
+              selected: _movementDay == null,
+              onTap: () => setState(() => _movementDay = null),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                reverse: true,
+                children: <Widget>[
+                  for (final day in days.reversed)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 10),
+                      child: _DayCard(
+                        topLabel: DateFormat('MMM', dateLocale).format(day),
+                        mainLabel: '${day.day}',
+                        bottomLabel: sameDay(day, today) ? tr('Hari ini') : DateFormat('EEE', dateLocale).format(day),
+                        selected: _movementDay != null && sameDay(day, _movementDay!),
+                        onTap: () => setState(() => _movementDay = day),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 18),
+      _SearchField(
+        controller: _searchController,
+        hint: tr('Cari barang, pelaku, kode QR, lokasi, atau keterangan'),
+        onChanged: () => setState(() {}),
+      ),
+      const SizedBox(height: 12),
+      Text(
+        tr('{count} catatan pergerakan yang cocok', {'count': filteredMovements.length}),
+        style: mText(context, 12, color: p.muted),
+      ),
+      const SizedBox(height: 14),
+      if (filteredMovements.isEmpty)
+        SoftCard(
+          child: Text(
+            query.isNotEmpty
+                ? tr('Belum ada pergerakan yang cocok dengan pencarian. Coba nama barang, kode QR, pelaku, atau lokasi.')
+                : _movementDay != null
+                    ? tr('Belum ada pergerakan pada hari ini.')
+                    : tr('Belum ada pergerakan.'),
+            style: mText(context, 14, color: p.muted, height: 1.5),
+          ),
+        )
+      else
+        ...filteredMovements.map(
+          (record) => Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: _MovementCard(record: record),
+          ),
+        ),
+    ];
   }
 }
 
@@ -421,122 +481,74 @@ class _MobileData {
   final List<MovementRecord> movements;
 }
 
-class _MobileHeroCard extends StatelessWidget {
-  const _MobileHeroCard({
-    required this.currentUser,
-    required this.readyCount,
-    required this.outCount,
+// ===================================================================== Widgets
+
+class _HomeHeader extends StatelessWidget {
+  const _HomeHeader({
+    required this.user,
     required this.overdueCount,
-    required this.onPair,
+    required this.onAvatarTap,
+    required this.onBellTap,
   });
 
-  final AppUser currentUser;
-  final int readyCount;
-  final int outCount;
+  final AppUser user;
   final int overdueCount;
-  final Future<void> Function() onPair;
+  final VoidCallback onAvatarTap;
+  final VoidCallback onBellTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: <Color>[Color(0xFF6D52F5), Color(0xFF5B39EA)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: const <BoxShadow>[
-          BoxShadow(
-            color: Color(0x305B39EA),
-            blurRadius: 24,
-            offset: Offset(0, 14),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            tr('{ready} tersedia · {out} dipinjam · {overdue} terlambat', {'ready': readyCount, 'out': outCount, 'overdue': overdueCount}),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              height: 1.25,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            tr('Diperbarui otomatis'),
-            style: const TextStyle(
-              color: Color(0xFFF0ECFF),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
-            ),
-            child: Text(
-              tr('Masuk sebagai {name} ({badge})', {'name': currentUser.name, 'badge': currentUser.badgeId}),
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: onPair,
-            icon: const Icon(Icons.phonelink_setup_rounded),
-            label: Text(tr('Sambungkan ke PC ruang peralatan')),
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: const Color(0xFF5B39EA),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MobileSectionTitle extends StatelessWidget {
-  const _MobileSectionTitle({
-    required this.title,
-    required this.caption,
-  });
-
-  final String title;
-  final String caption;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final p = MobilePalette.of(context);
+    final overdue = StatusColors.of(context).overdue;
+    return Row(
       children: <Widget>[
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            color: isDark ? Colors.white : const Color(0xFF1F2533),
+        Semantics(
+          button: true,
+          label: tr('Profil'),
+          child: InkResponse(
+            onTap: onAvatarTap,
+            radius: 28,
+            child: InitialAvatar(name: user.name),
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          caption,
-          style: TextStyle(
-            color: isDark ? const Color(0xFF9FA8BF) : const Color(0xFF6A738A),
-            fontWeight: FontWeight.w600,
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(tr('Halo!'), style: mText(context, 14, color: p.muted)),
+              const SizedBox(height: 2),
+              Text(
+                user.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: mText(context, 19, weight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          onPressed: onBellTap,
+          tooltip: overdueCount > 0 ? tr('{count} terlambat', {'count': overdueCount}) : tr('Terlambat'),
+          icon: Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              Icon(Icons.notifications_rounded, color: p.ink, size: 26),
+              if (overdueCount > 0)
+                Positioned(
+                  right: -1,
+                  top: -1,
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: overdue,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: p.page, width: 1.5),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ],
@@ -544,52 +556,61 @@ class _MobileSectionTitle extends StatelessWidget {
   }
 }
 
-class _MobileSummaryCard extends StatelessWidget {
-  const _MobileSummaryCard({
-    required this.title,
-    required this.value,
-    required this.icon,
-    required this.accent,
-  });
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({required this.readyCount, required this.totalCount, required this.onViewItems});
 
-  final String title;
-  final String value;
-  final IconData icon;
-  final Color accent;
+  final int readyCount;
+  final int totalCount;
+  final VoidCallback onViewItems;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final p = MobilePalette.of(context);
+    final share = totalCount == 0 ? 0.0 : readyCount / totalCount;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: isDark ? const Color(0xFF252B42) : const Color(0xFFECEFF6)),
+        // Deep brand purple in both themes keeps white text above 4.5:1 contrast.
+        color: MobilePalette.light.primary,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: <BoxShadow>[
+          BoxShadow(color: MobilePalette.light.primary.withValues(alpha: p.isDark ? 0.45 : 0.30), blurRadius: 24, offset: const Offset(0, 10)),
+        ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: <Widget>[
-          CircleAvatar(
-            backgroundColor: accent.withValues(alpha: 0.14),
-            foregroundColor: accent,
-            child: Icon(icon),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-              color: isDark ? Colors.white : const Color(0xFF1F2533),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  tr('{ready} dari {total} barang siap dipinjam', {'ready': readyCount, 'total': totalCount}),
+                  style: mText(context, 15, color: p.onPrimary, height: 1.4),
+                ),
+                const SizedBox(height: 18),
+                FilledButton(
+                  onPressed: onViewItems,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFEEE9FF),
+                    foregroundColor: const Color(0xFF5F33E1),
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    textStyle: mText(context, 14, weight: FontWeight.w600),
+                  ),
+                  child: Text(tr('Lihat Barang')),
+                ),
+              ],
             ),
           ),
-          Text(
-            title,
-            style: TextStyle(
-              color: isDark ? const Color(0xFF9FA8BF) : const Color(0xFF6A738A),
-              fontWeight: FontWeight.w600,
-            ),
+          const SizedBox(width: 16),
+          RingProgress(
+            value: share,
+            size: 82,
+            stroke: 8,
+            color: Colors.white,
+            trackColor: Colors.white.withValues(alpha: 0.25),
+            labelStyle: mText(context, 15, weight: FontWeight.w500, color: Colors.white),
           ),
         ],
       ),
@@ -597,26 +618,21 @@ class _MobileSummaryCard extends StatelessWidget {
   }
 }
 
-class _MobileItemCard extends StatelessWidget {
-  const _MobileItemCard({
-    required this.item,
-  });
+class _LoanCard extends StatelessWidget {
+  const _LoanCard({required this.item});
 
   final Item item;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final statusLabel = itemStatusLabel(item);
-    final statusAccent = StatusColors.of(context).color(itemStatusTone(item));
+    final p = MobilePalette.of(context);
+    final status = StatusColors.of(context);
+    final tone = item.isOverdue || item.isDueSoon ? MobileTone.peach : MobileTone.blue;
+    final due = item.expectedReturnAt;
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      width: 210,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: isDark ? const Color(0xFF252B42) : const Color(0xFFECEFF6)),
-      ),
+      decoration: BoxDecoration(color: tone.background(p), borderRadius: BorderRadius.circular(19)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -624,188 +640,426 @@ class _MobileItemCard extends StatelessWidget {
             children: <Widget>[
               Expanded(
                 child: Text(
-                  item.name,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? Colors.white : const Color(0xFF1F2533),
-                  ),
+                  item.category,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: mText(context, 11, color: p.muted),
                 ),
               ),
-              _MobileStatusPill(
-                label: statusLabel,
-                accent: statusAccent,
-              ),
+              IconTile(icon: categoryIcon(item.category), tone: categoryTone(item.category), size: 24),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Text(
-            '${item.qrCode} | ${item.serialNumber ?? tr('Tanpa nomor seri')}',
-            style: TextStyle(
-              color: isDark ? const Color(0xFFCFD4E6) : const Color(0xFF4A546B),
-              fontWeight: FontWeight.w700,
-            ),
+            item.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: mText(context, 14, weight: FontWeight.w500, height: 1.3),
           ),
-          const SizedBox(height: 4),
-          Text(
-            '${item.category} | ${item.currentLocation}',
-            style: TextStyle(
-              color: isDark ? const Color(0xFF9FA8BF) : const Color(0xFF6A738A),
-            ),
+          const Spacer(),
+          Row(
+            children: <Widget>[
+              Icon(Icons.place_rounded, size: 14, color: tone.fg),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  item.currentLocation,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: mText(context, 11.5, weight: FontWeight.w500, color: tone.fg),
+                ),
+              ),
+              if (due != null)
+                Text(
+                  tr('Batas {date}', {'date': DateFormat('d MMM', dateLocale).format(due)}),
+                  style: mText(
+                    context,
+                    11,
+                    weight: FontWeight.w500,
+                    color: item.isOverdue ? status.overdue : p.muted,
+                  ),
+                ),
+            ],
           ),
-          if ((item.brand ?? '').isNotEmpty || (item.model ?? '').isNotEmpty) ...<Widget>[
-            const SizedBox(height: 4),
-            Text(
-              <String>[
-                if ((item.brand ?? '').isNotEmpty) item.brand!,
-                if ((item.model ?? '').isNotEmpty) item.model!,
-              ].join(' / '),
-              style: TextStyle(
-                color: isDark ? const Color(0xFF9FA8BF) : const Color(0xFF6A738A),
-              ),
-            ),
-          ],
-          if (item.expectedReturnAt != null) ...<Widget>[
-            const SizedBox(height: 6),
-            Text(
-              tr('Batas pengembalian: {date}', {'date': DateFormat('dd MMM yyyy', dateLocale).format(item.expectedReturnAt!)}),
-              style: TextStyle(
-                color: statusAccent,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
         ],
       ),
     );
   }
 }
 
-class _MobileMovementCard extends StatelessWidget {
-  const _MobileMovementCard({
-    required this.record,
-  });
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({required this.name, required this.items});
+
+  final String name;
+  final List<Item> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = MobilePalette.of(context);
+    final tone = categoryTone(name);
+    final available = items.where((item) => item.status == ItemStatus.available).length;
+    return SoftCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Row(
+        children: <Widget>[
+          IconTile(icon: categoryIcon(name), tone: tone),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: mText(context, 14, weight: FontWeight.w500)),
+                const SizedBox(height: 4),
+                Text(
+                  '${tr('{count} barang', {'count': items.length})} · ${tr('{count} tersedia', {'count': available})}',
+                  style: mText(context, 11, color: p.muted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Tooltip(
+            message: tr('{count} tersedia', {'count': available}),
+            child: RingProgress(value: items.isEmpty ? 0 : available / items.length, color: tone.fg),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ItemCard extends StatelessWidget {
+  const _ItemCard({required this.item});
+
+  final Item item;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = MobilePalette.of(context);
+    final statusColor = StatusColors.of(context).color(itemStatusTone(item));
+    final due = item.expectedReturnAt;
+    final details = <String>[
+      item.qrCode,
+      if ((item.serialNumber ?? '').isNotEmpty) item.serialNumber!,
+      if ((item.brand ?? '').isNotEmpty || (item.model ?? '').isNotEmpty)
+        <String>[if ((item.brand ?? '').isNotEmpty) item.brand!, if ((item.model ?? '').isNotEmpty) item.model!].join(' '),
+    ].join(' · ');
+    return SoftCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(item.category, style: mText(context, 11, color: p.muted)),
+                    const SizedBox(height: 6),
+                    Text(item.name, style: mText(context, 15, weight: FontWeight.w500)),
+                  ],
+                ),
+              ),
+              IconTile(icon: categoryIcon(item.category), tone: categoryTone(item.category), size: 26),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(details, style: mText(context, 11.5, color: p.muted)),
+          const SizedBox(height: 10),
+          Row(
+            children: <Widget>[
+              Icon(Icons.place_rounded, size: 15, color: p.primary.withValues(alpha: 0.75)),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  due == null
+                      ? item.currentLocation
+                      : '${item.currentLocation} · ${tr('Batas {date}', {'date': DateFormat('d MMM yyyy', dateLocale).format(due)})}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: mText(context, 12, color: p.primary.withValues(alpha: 0.85)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              StatusTag(label: itemStatusLabel(item), color: statusColor),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MovementCard extends StatelessWidget {
+  const _MovementCard({required this.record});
 
   final MovementRecord record;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final p = MobilePalette.of(context);
+    final status = StatusColors.of(context);
+    final isBorrow = record.action == MovementAction.borrow;
     // A borrow leaves the item "borrowed" (amber); a return makes it "available" (green).
-    final statusColors = StatusColors.of(context);
-    final accent = record.action == MovementAction.borrow ? statusColors.borrowed : statusColors.available;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: isDark ? const Color(0xFF252B42) : const Color(0xFFECEFF6)),
-      ),
+    final color = isBorrow ? status.borrowed : status.available;
+    final tone = isBorrow ? MobileTone.orange : MobileTone.blue;
+    return SoftCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Expanded(
-                child: Text(
-                  record.itemName,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? Colors.white : const Color(0xFF1F2533),
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(record.actorName, style: mText(context, 11, color: p.muted)),
+                    const SizedBox(height: 6),
+                    Text(record.itemName, style: mText(context, 15, weight: FontWeight.w500)),
+                  ],
                 ),
               ),
-              _MobileStatusPill(
-                label: record.action == MovementAction.borrow ? tr('Pinjam') : tr('Kembali'),
-                accent: accent,
+              IconTile(
+                icon: isBorrow ? Icons.north_east_rounded : Icons.south_west_rounded,
+                tone: tone,
+                size: 26,
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(
-            '${record.actorName} | ${record.fromLocation} -> ${record.toLocation}',
-            style: TextStyle(
-              color: isDark ? const Color(0xFFCFD4E6) : const Color(0xFF4A546B),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'QR ${record.itemQrCode} | ${DateFormat('dd MMM yyyy, HH:mm', dateLocale).format(record.createdAt)}',
-            style: TextStyle(
-              color: isDark ? const Color(0xFF9FA8BF) : const Color(0xFF6A738A),
-            ),
+            '${record.fromLocation}  →  ${record.toLocation}',
+            style: mText(context, 12, weight: FontWeight.w500),
           ),
           if ((record.description ?? '').isNotEmpty) ...<Widget>[
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
             Text(
               record.description!,
-              style: TextStyle(
-                color: isDark ? const Color(0xFFB7C0D8) : const Color(0xFF59627A),
-                fontStyle: FontStyle.italic,
-              ),
+              style: mText(context, 12, color: p.muted).copyWith(fontStyle: FontStyle.italic),
             ),
           ],
+          const SizedBox(height: 10),
+          Row(
+            children: <Widget>[
+              Icon(Icons.schedule_rounded, size: 15, color: p.primary.withValues(alpha: 0.75)),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  '${DateFormat('d MMM yyyy, HH:mm', dateLocale).format(record.createdAt)} · QR ${record.itemQrCode}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: mText(context, 12, color: p.primary.withValues(alpha: 0.85)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              StatusTag(label: isBorrow ? tr('Pinjam') : tr('Kembali'), color: color),
+            ],
+          ),
         ],
       ),
     );
   }
 }
 
-class _MobileEmptyState extends StatelessWidget {
-  const _MobileEmptyState({
-    required this.text,
+class _DayCard extends StatelessWidget {
+  const _DayCard({
+    required this.topLabel,
+    required this.mainLabel,
+    required this.bottomLabel,
+    required this.selected,
+    required this.onTap,
   });
 
-  final String text;
+  final String topLabel;
+  final String mainLabel;
+  final String bottomLabel;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: isDark ? const Color(0xFF252B42) : const Color(0xFFECEFF6)),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: isDark ? const Color(0xFF9FA8BF) : const Color(0xFF6A738A),
-          height: 1.5,
+    final p = MobilePalette.of(context);
+    final fg = selected ? p.onPrimary : p.ink;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? p.primary : p.card,
+        borderRadius: BorderRadius.circular(15),
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(15),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 64),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(15),
+              boxShadow: selected
+                  ? <BoxShadow>[BoxShadow(color: p.primary.withValues(alpha: 0.30), blurRadius: 14, offset: const Offset(0, 6))]
+                  : <BoxShadow>[BoxShadow(color: p.cardShadow, blurRadius: 24, offset: const Offset(0, 4))],
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                if (topLabel.isNotEmpty) Text(topLabel, style: mText(context, 11, color: fg)),
+                const SizedBox(height: 4),
+                Text(mainLabel, style: mText(context, topLabel.isEmpty ? 14 : 19, weight: FontWeight.w600, color: fg)),
+                const SizedBox(height: 4),
+                if (bottomLabel.isNotEmpty) Text(bottomLabel, style: mText(context, 11, color: fg)),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _MobileStatusPill extends StatelessWidget {
-  const _MobileStatusPill({
-    required this.label,
-    required this.accent,
-  });
+class _SearchField extends StatelessWidget {
+  const _SearchField({required this.controller, required this.hint, required this.onChanged});
 
-  final String label;
-  final Color accent;
+  final TextEditingController controller;
+  final String hint;
+  final VoidCallback onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minWidth: 96),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: StatusColors.of(context).backgroundAlpha),
-        borderRadius: BorderRadius.circular(999),
+    final p = MobilePalette.of(context);
+    return SoftCard(
+      padding: EdgeInsets.zero,
+      child: TextField(
+        controller: controller,
+        onChanged: (_) => onChanged(),
+        style: mText(context, 14),
+        decoration: InputDecoration(
+          hintText: hint,
+          prefixIcon: Icon(Icons.search_rounded, color: p.primary),
+          suffixIcon: controller.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+                  onPressed: () {
+                    controller.clear();
+                    onChanged();
+                  },
+                  icon: Icon(Icons.close_rounded, color: p.muted),
+                ),
+        ),
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: accent,
-          fontWeight: FontWeight.w800,
+    );
+  }
+}
+
+class _MobileMenuDrawer extends StatelessWidget {
+  const _MobileMenuDrawer({
+    required this.currentUser,
+    required this.themeMode,
+    required this.onPair,
+    required this.onToggleTheme,
+    required this.onRefresh,
+    required this.onLogout,
+  });
+
+  final AppUser currentUser;
+  final ThemeMode themeMode;
+  final VoidCallback onPair;
+  final VoidCallback onToggleTheme;
+  final VoidCallback onRefresh;
+  final VoidCallback onLogout;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = MobilePalette.of(context);
+    Widget entry(IconData icon, MobileTone tone, String label, VoidCallback onTap, {Widget? trailing}) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: SoftCard(
+            onTap: onTap,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: <Widget>[
+                IconTile(icon: icon, tone: tone),
+                const SizedBox(width: 14),
+                Expanded(child: Text(label, style: mText(context, 14, weight: FontWeight.w500))),
+                if (trailing != null) trailing,
+              ],
+            ),
+          ),
+        );
+
+    return Drawer(
+      backgroundColor: p.page,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(color: p.primary, borderRadius: BorderRadius.circular(24)),
+                child: Row(
+                  children: <Widget>[
+                    InitialAvatar(name: currentUser.name, size: 52),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            currentUser.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: mText(context, 17, weight: FontWeight.w600, color: p.onPrimary),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${currentUser.badgeId} · ${currentUser.role.label}',
+                            style: mText(context, 12, color: p.onPrimary.withValues(alpha: 0.8)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              entry(Icons.phonelink_setup_rounded, MobileTone.lilac, tr('Sambungkan pemindai'), onPair),
+              entry(
+                themeMode == ThemeMode.dark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                MobileTone.yellow,
+                tr('Ganti tema'),
+                onToggleTheme,
+              ),
+              entry(
+                Icons.translate_rounded,
+                MobileTone.blue,
+                tr('Bahasa'),
+                toggleAppLanguage,
+                trailing: Text(
+                  isEnglish ? 'English' : 'Indonesia',
+                  style: mText(context, 12, weight: FontWeight.w600, color: p.primary),
+                ),
+              ),
+              entry(Icons.refresh_rounded, MobileTone.orange, tr('Muat ulang data'), onRefresh),
+              const Spacer(),
+              OutlinedButton.icon(
+                onPressed: onLogout,
+                icon: const Icon(Icons.logout_rounded),
+                label: Text(tr('Keluar')),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: StatusColors.of(context).overdue,
+                  side: BorderSide(color: StatusColors.of(context).overdue.withValues(alpha: 0.4)),
+                  minimumSize: const Size.fromHeight(52),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  textStyle: mText(context, 15, weight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
