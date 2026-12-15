@@ -40,8 +40,18 @@ jobs:
       - name: Analyze (fails on errors and warnings only)
         run: flutter analyze --no-fatal-infos
 
-      - name: Build web (release)
-        run: flutter build web --release
+      - name: Build the public research client
+        env:
+          SUPABASE_URL: https://miabzfiyvwbtiknerejd.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_nIz2ZxcPn32IvheN0Q8Vuw_TH3cGTvS
+        run: |
+          flutter build web --release --no-web-resources-cdn \
+            --dart-define=LIBRARY_TRIAL=true --dart-define=RESEARCH_SERVER=true \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_PUBLISHABLE_KEY"
+          grep -Fq "$SUPABASE_URL" build/web/main.dart.js
+          grep -Fq "$SUPABASE_PUBLISHABLE_KEY" build/web/main.dart.js
+          test -s build/web/vendor/zxing/index.min.js
 
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
@@ -50,3 +60,16 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MONITORING_APP_WEB }}
           projectId: monitoring-app-web
           channelId: live
+
+      - name: Verify the live client
+        run: |
+          for attempt in {1..8}; do
+            if curl -fsS --max-time 25 "https://monitoring-app-web.web.app/main.dart.js?release=$GITHUB_SHA" -o "$RUNNER_TEMP/live.js" &&
+              cmp -s "$RUNNER_TEMP/live.js" build/web/main.dart.js; then
+              echo 'Verified the published Flutter build.'
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::The deployed web client did not match the release build."
+          exit 1
