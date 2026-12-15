@@ -38,7 +38,12 @@ jobs:
         run: flutter pub get
 
       - name: Analyze (fails on errors and warnings only)
-        run: flutter analyze --no-fatal-infos
+        shell: bash
+        run: |
+          if ! flutter analyze --no-fatal-infos 2>&1 | tee "$RUNNER_TEMP/analyze.txt"; then
+            grep -Ei '(^|[[:space:]])(warning|error)[[:space:]]' "$RUNNER_TEMP/analyze.txt" | head -20 | sed 's/^/::error::/' || true
+            exit 1
+          fi
 
       - name: Build the public research client
         env:
