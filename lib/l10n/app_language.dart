@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/app_user.dart';
+import '../models/item.dart';
 import 'strings_en.dart';
 
 /// Languages the UI can be shown in. Indonesian is the default.
@@ -61,4 +63,25 @@ String tr(String indonesian, [Map<String, Object?>? args]) {
     });
   }
   return text;
+}
+
+extension UserRoleLabel on UserRole {
+  /// Indonesian display label. Use [name] for stored/compared values.
+  String get label {
+    switch (this) {
+      case UserRole.admin:
+        return 'Admin';
+      case UserRole.operator:
+        return 'Operator';
+      case UserRole.viewer:
+        return tr('Peninjau');
+    }
+  }
+}
+
+extension ItemLabel on Item {
+  String get conditionLabel {
+    final value = condition?.trim();
+    return value == null || value.isEmpty ? tr('Tidak ditentukan') : value;
+  }
 }

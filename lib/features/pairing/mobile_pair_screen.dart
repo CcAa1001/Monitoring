@@ -10,18 +10,10 @@ import '../../theme/status_colors.dart';
 import '../mobile/mobile_ui.dart';
 import '../scan/scan_screen.dart';
 
-enum _PairActionMode {
-  borrow,
-  returnItem,
-  registerItem,
-}
+enum _PairActionMode { borrow, returnItem, registerItem }
 
 class MobilePairScreen extends StatefulWidget {
-  const MobilePairScreen({
-    super.key,
-    required this.repository,
-    required this.currentUser,
-  });
+  const MobilePairScreen({super.key, required this.repository, required this.currentUser});
 
   final InventoryRepository repository;
   final AppUser currentUser;
@@ -35,6 +27,8 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
   bool _isConnected = false;
   bool _isBusy = false;
   bool _isSettingMode = false;
+  bool _polling = false;
+  int _revision = 0;
   String? _statusText;
   PairingSession? _session;
   Timer? _poller;
@@ -59,8 +53,9 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
 
   Future<void> _connect() async {
     final code = _sessionController.text.trim();
-    if (code.isEmpty) return;
-
+    if (code.isEmpty || _isConnected || _isBusy) return;
+    _revision++;
+    setState(() => _isBusy = true);
     try {
       final session = await widget.repository.connectPhoneToSession(
         sessionCode: code,
@@ -80,15 +75,14 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
       setState(() {
         _statusText = tr('Kode sesi tidak ditemukan.');
       });
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
     }
   }
 
   Future<void> _connectByDesktopQr() async {
-    final rawValue = await Navigator.of(context).push<String>(
-      MaterialPageRoute<String>(
-        builder: (_) => const ScanScreen(),
-      ),
-    );
+    final rawValue = await Navigator.of(context)
+        .push<String>(MaterialPageRoute<String>(builder: (_) => const ScanScreen()));
 
     if (rawValue == null || !mounted) return;
     final code = _extractPairCode(rawValue);
@@ -105,60 +99,80 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
 
   void _startPolling() {
     _poller?.cancel();
-    _poller = Timer.periodic(
-      const Duration(seconds: 2),
-      (_) => _refreshSession(),
-    );
+    _poller = Timer.periodic(const Duration(seconds: 2), (_) => _refreshSession());
   }
 
   Future<void> _refreshSession() async {
     final code = _sessionController.text.trim();
-    if (!_isConnected || code.isEmpty) return;
-
+    if (!_isConnected || code.isEmpty || _isBusy || _isSettingMode || _polling) return;
+    _polling = true;
+    final revision = _revision;
     try {
       final session = await widget.repository.getPairingSession(code);
-      if (!mounted || session == null) return;
+      if (!mounted || revision != _revision || !_isConnected) return;
       setState(() {
         _session = session;
-        _isConnected = session.connectedDeviceName != null && session.connectedDeviceName!.isNotEmpty;
-        _selectedMode = _mapFromSessionMode(session.activeMode) ?? _selectedMode;
+        _isConnected = session?.connectedDeviceName == widget.currentUser.name;
+        if (!_isConnected) {
+          _poller?.cancel();
+          _selectedMode = null;
+          _statusText = tr('Ponsel terputus dari sesi desktop.');
+        } else {
+          _selectedMode = _mapFromSessionMode(session!.activeMode);
+          if (_statusText == tr('Periksa sambungan ponsel.')) {
+            _statusText = tr('Tersambung ke sesi PC ruang peralatan.');
+          }
+        }
       });
     } catch (_) {
-      // Keep the current view stable if the session refresh fails momentarily.
+      if (mounted && revision == _revision) setState(() => _statusText = tr('Periksa sambungan ponsel.'));
+    } finally {
+      _polling = false;
     }
   }
 
   Future<void> _scanForPc() async {
     final code = _sessionController.text.trim();
-    if (!_isConnected || code.isEmpty) return;
+    if (!_isConnected || code.isEmpty || _isBusy || _isSettingMode) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => ScanScreen(
           allowContinuous: true,
+          feedback: () => _statusText,
           onDetected: (qrCode) async {
+            if (!mounted || !_isConnected || _selectedMode == null) return false;
+            _revision++;
             setState(() {
               _isBusy = true;
             });
 
             try {
+              final item = _selectedMode == _PairActionMode.registerItem
+                  ? null
+                  : await widget.repository.findItemByQr(qrCode);
+              if (!mounted) return false;
+              if (item == null && _selectedMode != _PairActionMode.registerItem) {
+                setState(() => _statusText = tr('Kode QR tidak ditemukan di sistem.'));
+                return false;
+              }
+              if (_session?.pendingScans.any((entry) => entry.qrCode == (item?.qrCode ?? qrCode)) == true) {
+                setState(() => _statusText = tr('{qr} sudah ada di antrean ini.', {'qr': qrCode}));
+                return false;
+              }
               final session = await widget.repository.submitPhoneScan(
                 sessionCode: code,
-                qrCode: qrCode,
+                qrCode: item?.qrCode ?? qrCode,
                 mode: _selectedMode == _PairActionMode.returnItem
                     ? PairActionMode.returnItem
                     : _selectedMode == _PairActionMode.registerItem
-                        ? PairActionMode.registerItem
-                        : PairActionMode.borrow,
+                    ? PairActionMode.registerItem
+                    : PairActionMode.borrow,
               );
 
               if (!mounted) return false;
               setState(() {
                 _session = session;
-                _statusText = _selectedMode == _PairActionMode.returnItem
-                    ? tr('Barang kembali masuk antrean di desktop. Lanjutkan memindai atau beralih ke desktop untuk menyelesaikan pengembalian.')
-                    : _selectedMode == _PairActionMode.registerItem
-                        ? tr('QR barang baru dikirim ke desktop. Selesaikan registrasi barang di sana.')
-                        : tr('Barang pinjam masuk antrean di desktop. Lanjutkan memindai atau beralih ke desktop untuk menyelesaikan peminjaman.');
+                _statusText = '${item?.name ?? qrCode} · ${tr('Antrean')}: ${session.pendingScans.length}';
               });
               return true;
             } catch (_) {
@@ -188,6 +202,7 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
       return;
     }
 
+    _revision++;
     setState(() {
       _isSettingMode = true;
       _selectedMode = mode;
@@ -199,8 +214,8 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
         mode: mode == _PairActionMode.borrow
             ? PairActionMode.borrow
             : mode == _PairActionMode.returnItem
-                ? PairActionMode.returnItem
-                : PairActionMode.registerItem,
+            ? PairActionMode.returnItem
+            : PairActionMode.registerItem,
       );
 
       if (!mounted) return;
@@ -209,13 +224,16 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
         _statusText = mode == _PairActionMode.returnItem
             ? tr('Mode kembali dikirim ke desktop. Antrean pengembalian akan segera terbuka di desktop.')
             : mode == _PairActionMode.registerItem
-                ? tr('Mode daftar barang dikirim ke desktop. Formulir barang baru akan terbuka di desktop setelah pindaian berikutnya.')
-                : tr('Mode pinjam dikirim ke desktop. Antrean peminjaman akan segera terbuka di desktop.');
+            ? tr(
+                'Mode daftar barang dikirim ke desktop. Formulir barang baru akan terbuka di desktop setelah pindaian berikutnya.',
+              )
+            : tr('Mode pinjam dikirim ke desktop. Antrean peminjaman akan segera terbuka di desktop.');
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _statusText = tr('Gagal mengirim mode yang dipilih ke sesi desktop.');
+        _selectedMode = _mapFromSessionMode(_session?.activeMode);
+        _statusText = tr('Periksa sambungan dan selesaikan antrean sebelumnya di PC.');
       });
     } finally {
       if (mounted) {
@@ -228,12 +246,14 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
 
   Future<void> _disconnect() async {
     final session = _session;
-    if (!_isConnected || session == null) return;
-
+    if (!_isConnected || session == null || _isBusy || _isSettingMode) return;
+    if (session.pendingScans.isNotEmpty) {
+      setState(() => _statusText = tr('Selesaikan antrean di PC sebelum memutuskan sambungan.'));
+      return;
+    }
+    _revision++;
     try {
-      final cleared = await widget.repository.disconnectPairingSession(
-        sessionCode: session.code,
-      );
+      final cleared = await widget.repository.disconnectPairingSession(sessionCode: session.code);
       if (!mounted) return;
       setState(() {
         _session = cleared;
@@ -257,7 +277,7 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
       case PairActionMode.returnItem:
         return _PairActionMode.returnItem;
       case PairActionMode.registerItem:
-        return _PairActionMode.registerItem;
+        return widget.currentUser.role == UserRole.admin ? _PairActionMode.registerItem : null;
       case null:
         return null;
     }
@@ -273,12 +293,12 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
           final scanLabel = _isBusy
               ? tr('Mengirim pindaian...')
               : _selectedMode == _PairActionMode.returnItem
-                  ? tr('Pindai barang untuk dikembalikan')
-                  : _selectedMode == _PairActionMode.borrow
-                      ? tr('Pindai barang untuk dipinjam')
-                      : _selectedMode == _PairActionMode.registerItem
-                          ? tr('Pindai QR untuk barang baru')
-                          : tr('Pilih pinjam, kembali, atau daftar terlebih dahulu');
+              ? tr('Pindai barang untuk dikembalikan')
+              : _selectedMode == _PairActionMode.borrow
+              ? tr('Pindai barang untuk dipinjam')
+              : _selectedMode == _PairActionMode.registerItem
+              ? tr('Pindai QR untuk barang baru')
+              : tr('Pilih aksi');
           return Scaffold(
             backgroundColor: p.page,
             body: MobileBackdrop(
@@ -306,10 +326,15 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: <Widget>[
-                                      Text(tr('Gunakan ponsel sebagai pemindai'), style: mText(context, 15, weight: FontWeight.w600)),
+                                      Text(
+                                        tr('Gunakan ponsel sebagai pemindai'),
+                                        style: mText(context, 15, weight: FontWeight.w600),
+                                      ),
                                       const SizedBox(height: 6),
                                       Text(
-                                        tr('Ponsel dapat memindai, tetapi tidak dapat meminjam atau mengembalikan sendiri. Sesi PC di ruang peralatan harus menyetujui aksinya.'),
+                                        tr(
+                                          'Ponsel dapat memindai, tetapi tidak dapat meminjam atau mengembalikan sendiri. Sesi PC di ruang peralatan harus menyetujui aksinya.',
+                                        ),
                                         style: mText(context, 12.5, color: p.muted, height: 1.5),
                                       ),
                                       const SizedBox(height: 8),
@@ -326,15 +351,19 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
                           const SizedBox(height: 16),
                           FieldCard(
                             label: tr('Kode sambungan'),
-                            leading: const IconTile(icon: Icons.qr_code_2_rounded, tone: MobileTone.pink, size: 30),
+                            leading: const IconTile(
+                              icon: Icons.qr_code_2_rounded,
+                              tone: MobileTone.pink,
+                              size: 30,
+                            ),
                             trailing: IconButton(
                               tooltip: tr('Pindai QR desktop'),
-                              onPressed: _connectByDesktopQr,
+                              onPressed: _isBusy || _isConnected ? null : _connectByDesktopQr,
                               icon: Icon(Icons.qr_code_scanner_rounded, color: p.primary),
                             ),
                             child: TextField(
                               controller: _sessionController,
-                              enabled: !_isConnected,
+                              enabled: !_isConnected && !_isBusy,
                               textCapitalization: TextCapitalization.characters,
                               onSubmitted: (_) => _connect(),
                               style: mText(context, 15, weight: FontWeight.w500),
@@ -353,12 +382,14 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
                           if (!_isConnected) ...<Widget>[
                             const SizedBox(height: 10),
                             Text(
-                              tr('Alternatif: masukkan kode sambungan desktop secara manual jika kamera tidak dapat memindai QR.'),
+                              tr(
+                                'Alternatif: masukkan kode sambungan desktop secara manual jika kamera tidak dapat memindai QR.',
+                              ),
                               style: mText(context, 12, color: p.muted, height: 1.5),
                             ),
                             const SizedBox(height: 14),
                             OutlinedButton.icon(
-                              onPressed: _connectByDesktopQr,
+                              onPressed: _isBusy || _isConnected ? null : _connectByDesktopQr,
                               icon: const Icon(Icons.qr_code_scanner_rounded),
                               label: Text(tr('Pindai QR desktop')),
                               style: OutlinedButton.styleFrom(
@@ -382,7 +413,13 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
                                   Expanded(
                                     child: Text(
                                       _statusText!,
-                                      style: mText(context, 13, weight: FontWeight.w500, color: p.primary, height: 1.45),
+                                      style: mText(
+                                        context,
+                                        13,
+                                        weight: FontWeight.w500,
+                                        color: p.primary,
+                                        height: 1.45,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -398,6 +435,7 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
                           if (_isConnected) ...<Widget>[
                             const SizedBox(height: 22),
                             _ModePicker(
+                              canRegister: widget.currentUser.role == UserRole.admin,
                               selectedMode: _selectedMode,
                               isUpdating: _isSettingMode,
                               onSelected: _selectMode,
@@ -410,7 +448,10 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
                                     onPressed: _refreshSession,
                                     icon: const Icon(Icons.refresh_rounded),
                                     label: Text(tr('Perbarui status sambungan'), textAlign: TextAlign.center),
-                                    style: TextButton.styleFrom(foregroundColor: p.primary, textStyle: mText(context, 13, weight: FontWeight.w500)),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: p.primary,
+                                      textStyle: mText(context, 13, weight: FontWeight.w500),
+                                    ),
                                   ),
                                 ),
                                 Expanded(
@@ -437,11 +478,12 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
                               label: scanLabel,
                               icon: Icons.qr_code_scanner_rounded,
                               busy: _isBusy,
-                              onPressed: _selectedMode != null ? _scanForPc : null,
+                              onPressed: _selectedMode != null && !_isSettingMode ? _scanForPc : null,
                             )
                           : MobilePrimaryButton(
                               label: tr('Sambungkan ke sesi PC'),
                               trailingIcon: Icons.arrow_forward_rounded,
+                              busy: _isBusy,
                               onPressed: _connect,
                             ),
                     ),
@@ -457,9 +499,7 @@ class _MobilePairScreenState extends State<MobilePairScreen> {
 }
 
 class _PhoneSessionCard extends StatelessWidget {
-  const _PhoneSessionCard({
-    required this.session,
-  });
+  const _PhoneSessionCard({required this.session});
 
   final PairingSession session;
 
@@ -479,8 +519,10 @@ class _PhoneSessionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = MobilePalette.of(context);
-    Widget value(String text, {Color? color}) =>
-        Text(text, style: mText(context, 14, weight: FontWeight.w500, color: color));
+    Widget value(String text, {Color? color}) => Text(
+      text,
+      style: mText(context, 14, weight: FontWeight.w500, color: color),
+    );
     return Column(
       children: <Widget>[
         FieldCard(
@@ -517,11 +559,13 @@ class _PhoneSessionCard extends StatelessWidget {
 
 class _ModePicker extends StatelessWidget {
   const _ModePicker({
+    required this.canRegister,
     required this.selectedMode,
     required this.isUpdating,
     required this.onSelected,
   });
 
+  final bool canRegister;
   final _PairActionMode? selectedMode;
   final bool isUpdating;
   final ValueChanged<_PairActionMode> onSelected;
@@ -547,7 +591,9 @@ class _ModePicker extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(15),
                   border: Border.all(color: selected ? p.primary : Colors.transparent, width: 2),
-                  boxShadow: <BoxShadow>[BoxShadow(color: p.cardShadow, blurRadius: 24, offset: const Offset(0, 4))],
+                  boxShadow: <BoxShadow>[
+                    BoxShadow(color: p.cardShadow, blurRadius: 24, offset: const Offset(0, 4)),
+                  ],
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -556,7 +602,12 @@ class _ModePicker extends StatelessWidget {
                     const SizedBox(height: 10),
                     Text(
                       label,
-                      style: mText(context, 13.5, weight: FontWeight.w600, color: selected ? p.primary : p.ink),
+                      style: mText(
+                        context,
+                        13.5,
+                        weight: FontWeight.w600,
+                        color: selected ? p.primary : p.ink,
+                      ),
                     ),
                   ],
                 ),
@@ -573,7 +624,7 @@ class _ModePicker extends StatelessWidget {
         SectionTitle(title: tr('Pilih aksi')),
         const SizedBox(height: 6),
         Text(
-          tr('Pilih aksi sebelum memindai agar desktop dapat menempatkan QR ke alur pinjam, kembali, atau daftar yang tepat.'),
+          tr('Pindai beberapa aset, lalu konfirmasi sekali di PC.'),
           style: mText(context, 12.5, color: p.muted, height: 1.5),
         ),
         const SizedBox(height: 14),
@@ -582,8 +633,10 @@ class _ModePicker extends StatelessWidget {
             option(_PairActionMode.borrow, Icons.north_east_rounded, MobileTone.orange, tr('Pinjam')),
             const SizedBox(width: 10),
             option(_PairActionMode.returnItem, Icons.south_west_rounded, MobileTone.blue, tr('Kembali')),
-            const SizedBox(width: 10),
-            option(_PairActionMode.registerItem, Icons.add_box_rounded, MobileTone.lilac, tr('Daftar')),
+            if (canRegister) ...[
+              const SizedBox(width: 10),
+              option(_PairActionMode.registerItem, Icons.add_box_rounded, MobileTone.lilac, tr('Daftar')),
+            ],
           ],
         ),
         if (isUpdating) ...<Widget>[

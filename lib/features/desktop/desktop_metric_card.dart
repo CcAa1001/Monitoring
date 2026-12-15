@@ -13,23 +13,23 @@ class DesktopMetricCard extends StatelessWidget {
   final String value;
   final IconData icon;
 
-  /// When set, the icon and value use this status color instead of the brand purple.
+  /// When set, the icon and value use this status color instead of the brand color.
   final StatusTone? tone;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = StatusColors.of(context);
-    final accent = tone == null ? const Color(0xFF5B39EA) : colors.color(tone!);
+    final accent = tone == null ? const Color(0xFF006C5A) : colors.color(tone!);
     final accentBg = tone == null
-        ? (isDark ? const Color(0xFF231B4A) : const Color(0xFFF0ECFF))
+        ? (isDark ? const Color(0xFF18463E) : const Color(0xFFD9F0E9))
         : colors.background(tone!);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: isDark ? const Color(0xFF252B42) : const Color(0xFFECEFF6)),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: isDark ? const Color(0xFF252B42) : const Color(0xFFDAE5E0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,7 +50,7 @@ class DesktopMetricCard extends StatelessWidget {
           ),
           Text(
             title,
-            style: TextStyle(color: isDark ? const Color(0xFF9FA8BF) : const Color(0xFF7E8698), fontWeight: FontWeight.w600),
+            style: TextStyle(color: isDark ? const Color(0xFF9FA8BF) : const Color(0xFF536B67), fontWeight: FontWeight.w600),
           ),
         ],
       ),

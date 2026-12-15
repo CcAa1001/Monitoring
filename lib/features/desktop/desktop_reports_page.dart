@@ -31,7 +31,7 @@ class DesktopReportsPage extends StatelessWidget {
       children: <Widget>[
         DesktopSectionHeader(
           title: tr('Laporan'),
-          subtitle: tr('Ekspor catatan operasional dan tinjau pola pergerakan peralatan harian.'),
+          subtitle: tr('Menampilkan {count} pergerakan terbaru.', {'count': movements.length}),
         ),
         const SizedBox(height: 18),
         Row(

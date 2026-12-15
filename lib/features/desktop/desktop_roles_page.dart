@@ -13,11 +13,11 @@ class _RoleDefinition {
 class _DesktopRolesPage extends StatelessWidget {
   const _DesktopRolesPage({
     required this.roles,
-    required this.onAddRole,
+    required this.onManageUsers,
   });
 
   final List<_RoleDefinition> roles;
-  final Future<void> Function() onAddRole;
+  final VoidCallback onManageUsers;
 
   @override
   Widget build(BuildContext context) {
@@ -42,9 +42,9 @@ class _DesktopRolesPage extends StatelessWidget {
                     ),
                   ),
                   FilledButton.icon(
-                    onPressed: () => onAddRole(),
-                    icon: const Icon(Icons.add_rounded),
-                    label: Text(tr('Tambah peran')),
+                    onPressed: () => onManageUsers(),
+                    icon: const Icon(Icons.manage_accounts_outlined),
+                    label: Text(tr('Pengguna')),
                   ),
                 ],
               ),
@@ -75,10 +75,10 @@ class _DesktopRolesPage extends StatelessWidget {
                             width: 44,
                             height: 44,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF5B39EA).withValues(alpha: isDark ? 0.18 : 0.08),
+                              color: const Color(0xFF006C5A).withValues(alpha: isDark ? 0.18 : 0.08),
                               borderRadius: BorderRadius.circular(14),
                             ),
-                            child: const Icon(Icons.shield_rounded, color: Color(0xFF5B39EA)),
+                            child: const Icon(Icons.shield_rounded, color: Color(0xFF006C5A)),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -118,7 +118,7 @@ class _DesktopRolesPage extends StatelessWidget {
                                 child: Text(
                                   tr(permission),
                                   style: TextStyle(
-                                    color: isDark ? const Color(0xFFD3D8FF) : const Color(0xFF5B39EA),
+                                    color: isDark ? const Color(0xFFD3D8FF) : const Color(0xFF006C5A),
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),

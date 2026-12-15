@@ -22,6 +22,7 @@ class _DesktopPairingDialogState extends State<DesktopPairingDialog> {
   late PairingSession _session;
   Timer? _poller;
   bool _isRefreshing = false;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -60,22 +61,35 @@ class _DesktopPairingDialogState extends State<DesktopPairingDialog> {
       if (!mounted || refreshed == null) return;
       setState(() {
         _session = refreshed;
+        _failed = false;
       });
       widget.onSessionChanged(refreshed);
+      if(refreshed.pendingScans.isNotEmpty && ModalRoute.of(context)?.isCurrent==true){
+        Navigator.of(context).pop();
+      }
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
     } finally {
       _isRefreshing = false;
     }
   }
 
   Future<void> _disconnect() async {
-    final cleared = await widget.repository.disconnectPairingSession(
-      sessionCode: _session.code,
-    );
-    if (!mounted) return;
-    setState(() {
-      _session = cleared;
-    });
-    widget.onSessionChanged(cleared);
+    if (_isRefreshing) return;
+    _isRefreshing = true;
+    try {
+      final cleared = await widget.repository.disconnectPairingSession(sessionCode: _session.code);
+      if (!mounted) return;
+      setState(() {
+        _session = cleared;
+        _failed = false;
+      });
+      widget.onSessionChanged(cleared);
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      _isRefreshing = false;
+    }
   }
 
   @override
@@ -86,7 +100,7 @@ class _DesktopPairingDialogState extends State<DesktopPairingDialog> {
       insetPadding: const EdgeInsets.all(32),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -186,7 +200,7 @@ class _DesktopPairingDialogState extends State<DesktopPairingDialog> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
                               Text(
-                                'Status: $_statusLabel',
+                                _failed ? tr('Tidak dapat terhubung. Coba lagi.') : 'Status: $_statusLabel',
                                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                               ),
                               const SizedBox(height: 10),
@@ -237,7 +251,7 @@ class _DesktopPairStep extends StatelessWidget {
       children: <Widget>[
         CircleAvatar(
           radius: 16,
-          backgroundColor: const Color(0xFF5B39EA),
+          backgroundColor: const Color(0xFF006C5A),
           foregroundColor: Colors.white,
           child: Text(number, style: const TextStyle(fontWeight: FontWeight.w800)),
         ),

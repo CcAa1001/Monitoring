@@ -1,10 +1,7 @@
 part of 'desktop_shell_screen_v2.dart';
 
 class UserSelfSettingsDialog extends StatefulWidget {
-  const UserSelfSettingsDialog({
-    super.key,
-    required this.user,
-  });
+  const UserSelfSettingsDialog({super.key, required this.user});
 
   final AppUser user;
 
@@ -22,7 +19,7 @@ class _UserSelfSettingsDialogState extends State<UserSelfSettingsDialog> {
     super.initState();
     _nameController = TextEditingController(text: widget.user.name);
     _badgeController = TextEditingController(text: widget.user.badgeId);
-    _passwordController = TextEditingController(text: widget.user.password);
+    _passwordController = TextEditingController();
   }
 
   @override
@@ -34,12 +31,9 @@ class _UserSelfSettingsDialogState extends State<UserSelfSettingsDialog> {
   }
 
   void _save() {
-    Navigator.of(context).pop(
-      widget.user.copyWith(
-        name: _nameController.text.trim(),
-        password: _passwordController.text,
-      ),
-    );
+    Navigator.of(
+      context,
+    ).pop(widget.user.copyWith(name: _nameController.text.trim(), password: _passwordController.text));
   }
 
   @override
@@ -59,19 +53,19 @@ class _UserSelfSettingsDialogState extends State<UserSelfSettingsDialog> {
               decoration: InputDecoration(labelText: tr('ID badge')),
             ),
             const SizedBox(height: 10),
-            _DialogField(controller: _passwordController, label: tr('Kata sandi')),
+            TextField(
+              controller: _passwordController,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: InputDecoration(labelText: tr('Kata sandi baru (opsional)')),
+            ),
           ],
         ),
       ),
       actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(tr('Batal')),
-        ),
-        FilledButton(
-          onPressed: _save,
-          child: Text(tr('Simpan')),
-        ),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('Batal'))),
+        FilledButton(onPressed: _save, child: Text(tr('Simpan'))),
       ],
     );
   }

@@ -51,6 +51,24 @@ class InventoryReportService {
     return entries.take(limit).toList();
   }
 
+  Iterable<MovementRecord> searchMovements(
+    Iterable<MovementRecord> movements, {
+    required String query,
+    MovementAction? action,
+  }) {
+    final term = query.trim().toLowerCase();
+    return movements.where((record) {
+      if (action != null && record.action != action) return false;
+      if (term.isEmpty) return true;
+      return record.itemName.toLowerCase().contains(term) ||
+          record.itemQrCode.toLowerCase().contains(term) ||
+          record.actorName.toLowerCase().contains(term) ||
+          record.fromLocation.toLowerCase().contains(term) ||
+          record.toLocation.toLowerCase().contains(term) ||
+          (record.description ?? '').toLowerCase().contains(term);
+    });
+  }
+
   String historyCsv(List<MovementRecord> movements) {
     final rows = <String>[
       'item_name,item_qr,action,actor,from_location,to_location,time,description',

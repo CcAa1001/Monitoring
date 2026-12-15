@@ -1,5 +1,3 @@
-import '../l10n/app_language.dart';
-
 enum ItemStatus {
   available,
   borrowed,
@@ -24,6 +22,7 @@ class Item {
     this.expectedReturnAt,
     this.createdAt,
     this.updatedAt,
+    this.sourceVersion,
   });
 
   final String id;
@@ -43,6 +42,9 @@ class Item {
   final DateTime? expectedReturnAt;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  // PostgreSQL preserves microseconds. JavaScript DateTime loses them, so
+  // send the unmodified server value back when comparing handover versions.
+  final String? sourceVersion;
 
   bool get isOverdue {
     final dueAt = expectedReturnAt;
@@ -50,15 +52,13 @@ class Item {
     return dueAt.isBefore(DateTime.now());
   }
 
-  bool get isDueSoon {
-    final dueAt = expectedReturnAt;
-    if (status != ItemStatus.borrowed || dueAt == null || isOverdue) return false;
-    return dueAt.difference(DateTime.now()).inHours <= 24;
-  }
+  bool get isDueSoon => dueSoonAt(DateTime.now());
 
-  String get conditionLabel {
-    final value = condition?.trim();
-    return value == null || value.isEmpty ? tr('Tidak ditentukan') : value;
+  bool dueSoonAt(DateTime now) {
+    final dueAt = expectedReturnAt;
+    if (status != ItemStatus.borrowed || dueAt == null) return false;
+    final remaining = dueAt.difference(now);
+    return !remaining.isNegative && remaining <= const Duration(hours: 24);
   }
 
   Item copyWith({
@@ -100,6 +100,7 @@ class Item {
       expectedReturnAt: clearExpectedReturnAt ? null : expectedReturnAt ?? this.expectedReturnAt,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      sourceVersion:updatedAt==null?sourceVersion:null,
     );
   }
 }

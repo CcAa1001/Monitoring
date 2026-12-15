@@ -18,29 +18,36 @@ class _SidebarItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final idleColor = isDark ? const Color(0xFFB3BCD4) : const Color(0xFF9197B3);
+    final idleColor = isDark ? const Color(0xFFCECECD) : const Color(0xFF444642);
     return Tooltip(
       message: collapsed ? label : '',
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(10),
           child: Container(
-            padding: EdgeInsets.symmetric(horizontal: collapsed ? 0 : 16, vertical: 16),
+            padding: EdgeInsets.symmetric(horizontal: collapsed ? 0 : 16, vertical: 12),
             decoration: BoxDecoration(
-              color: selected ? const Color(0xFF5B39EA) : Colors.transparent,
-              borderRadius: BorderRadius.circular(18),
+              color: selected
+                  ? Theme.of(context).colorScheme.primary.withValues(alpha: .1)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
               mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
               children: <Widget>[
-                Icon(icon, color: selected ? Colors.white : idleColor),
+                Icon(icon, size: 21, color: selected ? Theme.of(context).colorScheme.primary : idleColor),
                 if (!collapsed) ...<Widget>[
                   const SizedBox(width: 12),
-                  Text(
-                    label,
-                    style: TextStyle(color: selected ? Colors.white : idleColor, fontWeight: FontWeight.w700),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: selected ? Theme.of(context).colorScheme.primary : idleColor,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ],
               ],
@@ -53,10 +60,7 @@ class _SidebarItem extends StatelessWidget {
 }
 
 class _LoadErrorState extends StatelessWidget {
-  const _LoadErrorState({
-    required this.message,
-    required this.onRetry,
-  });
+  const _LoadErrorState({required this.message, required this.onRetry});
 
   final String message;
   final Future<void> Function() onRetry;
@@ -78,23 +82,12 @@ class _LoadErrorState extends StatelessWidget {
             children: <Widget>[
               Text(
                 tr('Data desktop gagal dimuat'),
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 10),
               Text(
-                tr('Layar desktop dapat diakses, tetapi salah satu sumber data gagal dimuat. Hal ini sering terjadi jika tabel atau kolom Supabase yang baru belum dibuat.'),
-                style: const TextStyle(height: 1.5),
-              ),
-              const SizedBox(height: 16),
-              Text(
                 message,
-                style: const TextStyle(
-                  color: Color(0xFFEA5455),
-                  fontWeight: FontWeight.w600,
-                ),
+                style: const TextStyle(color: Color(0xFFEA5455), fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 20),
               FilledButton.icon(
@@ -111,11 +104,7 @@ class _LoadErrorState extends StatelessWidget {
 }
 
 class _DesktopTopBar extends StatelessWidget {
-  const _DesktopTopBar({
-    required this.pageTitle,
-    required this.user,
-    required this.onOpenProfileMenu,
-  });
+  const _DesktopTopBar({required this.pageTitle, required this.user, required this.onOpenProfileMenu});
 
   final String pageTitle;
   final AppUser user;
@@ -140,9 +129,9 @@ class _DesktopTopBar extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                DateFormat('EEEE, dd MMM yyyy', dateLocale).format(DateTime.now()),
+                DateFormat('EEEE, dd MMMM yyyy', dateLocale).format(DateTime.now()),
                 style: TextStyle(
-                  color: isDark ? const Color(0xFF9FA8BF) : const Color(0xFF7E8698),
+                  color: isDark ? const Color(0xFF9FA8BF) : const Color(0xFF627083),
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -151,39 +140,39 @@ class _DesktopTopBar extends StatelessWidget {
         ),
         InkWell(
           onTap: () => onOpenProfileMenu(),
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(10),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: isDark ? const Color(0xFF252B42) : const Color(0xFFECEFF6),
-              ),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: isDark ? const Color(0xFF414346) : const Color(0xFFECEFF6)),
             ),
             child: Row(
               children: <Widget>[
                 CircleAvatar(
-                  backgroundColor: const Color(0xFFF0ECFF),
-                  foregroundColor: const Color(0xFF5B39EA),
+                  backgroundColor: const Color(0xFFE3EDFF),
+                  foregroundColor: const Color(0xFF234E9D),
                   child: Text(user.name.isEmpty ? 'U' : user.name.substring(0, 1).toUpperCase()),
                 ),
                 const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      user.name,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    Text(
-                      '${user.badgeId} | ${user.role.label}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF7E8698),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 170),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        user.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                    ),
-                  ],
+                      Text(
+                        '${user.badgeId} | ${user.role.label}',
+                        style: const TextStyle(fontSize: 12, color: Color(0xFF627083)),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(width: 8),
                 const Icon(Icons.keyboard_arrow_down_rounded),

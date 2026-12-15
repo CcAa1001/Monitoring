@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../data/inventory_repository.dart';
 import '../../models/app_user.dart';
-import '../desktop/desktop_login_screen.dart';
+import 'login_screen.dart';
+import 'workstation.dart';
 import '../desktop/desktop_shell_screen_v2.dart';
-import '../mobile/mobile_login_screen.dart';
 import '../mobile/mobile_monitoring_screen.dart';
 
 class ResponsiveRootScreen extends StatefulWidget {
@@ -24,77 +24,50 @@ class ResponsiveRootScreen extends StatefulWidget {
 }
 
 class _ResponsiveRootScreenState extends State<ResponsiveRootScreen> {
-  bool _desktopLoggedIn = false;
-  bool _mobileLoggedIn = false;
-  AppUser? _currentUser;
+  AppUser? _desktopUser;
   AppUser? _mobileUser;
 
-  void _login(AppUser user) {
-    setState(() {
-      _desktopLoggedIn = true;
-      _currentUser = user;
-    });
-  }
-
   void _logout() {
+    widget.repository.endSession();
     setState(() {
-      _desktopLoggedIn = false;
-      _currentUser = null;
-    });
-  }
-
-  void _loginMobile(AppUser user) {
-    setState(() {
-      _mobileLoggedIn = true;
-      _mobileUser = user;
-    });
-  }
-
-  void _logoutMobile() {
-    setState(() {
-      _mobileLoggedIn = false;
+      _desktopUser = null;
       _mobileUser = null;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isDesktop = constraints.maxWidth >= 900;
+    final isDesktop = workstation(context);
 
-        if (isDesktop) {
-          if (!_desktopLoggedIn) {
-            return DesktopLoginScreen(
-              repository: widget.repository,
-              onLogin: _login,
-            );
-          }
+    final user = isDesktop ? _desktopUser : _mobileUser;
+    if (user == null) {
+      return LoginScreen(
+        key: ValueKey(isDesktop),
+        desktop: isDesktop,
+        repository: widget.repository,
+        onLogin: (signedIn) => setState(() {
+          _desktopUser = isDesktop ? signedIn : null;
+          _mobileUser = isDesktop ? null : signedIn;
+        }),
+      );
+    }
 
-          return DesktopShellScreen(
-            repository: widget.repository,
-            themeMode: widget.themeMode,
-            onToggleTheme: widget.onToggleTheme,
-            currentUser: _currentUser!,
-            onLogout: _logout,
-          );
-        }
+    if (isDesktop) {
+      return DesktopShellScreen(
+        repository: widget.repository,
+        themeMode: widget.themeMode,
+        onToggleTheme: widget.onToggleTheme,
+        currentUser: user,
+        onLogout: _logout,
+      );
+    }
 
-        if (!_mobileLoggedIn) {
-          return MobileLoginScreen(
-            repository: widget.repository,
-            onLogin: _loginMobile,
-          );
-        }
-
-        return MobileMonitoringScreen(
-          repository: widget.repository,
-          themeMode: widget.themeMode,
-          onToggleTheme: widget.onToggleTheme,
-          currentUser: _mobileUser!,
-          onLogout: _logoutMobile,
-        );
-      },
+    return MobileMonitoringScreen(
+      repository: widget.repository,
+      themeMode: widget.themeMode,
+      onToggleTheme: widget.onToggleTheme,
+      currentUser: user,
+      onLogout: _logout,
     );
   }
 }

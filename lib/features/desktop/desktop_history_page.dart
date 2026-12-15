@@ -1,10 +1,7 @@
 part of 'desktop_shell_screen_v2.dart';
 
 class DesktopHistoryPage extends StatefulWidget {
-  const DesktopHistoryPage({
-    super.key,
-    required this.movements,
-  });
+  const DesktopHistoryPage({super.key, required this.movements});
 
   final List<MovementRecord> movements;
 
@@ -24,36 +21,24 @@ class _DesktopHistoryPageState extends State<DesktopHistoryPage> {
     super.dispose();
   }
 
-  List<MovementRecord> get _filteredMovements {
-    final query = _searchController.text.trim().toLowerCase();
-    return widget.movements.where((record) {
-      final matchesFilter = _filter == 'All' ||
-          (_filter == 'Borrow' && record.action == MovementAction.borrow) ||
-          (_filter == 'Return' && record.action == MovementAction.returnItem);
-      if (!matchesFilter) return false;
-      if (query.isEmpty) return true;
-      return record.itemName.toLowerCase().contains(query) ||
-          record.itemQrCode.toLowerCase().contains(query) ||
-          record.actorName.toLowerCase().contains(query) ||
-          record.fromLocation.toLowerCase().contains(query) ||
-          record.toLocation.toLowerCase().contains(query) ||
-          (record.description ?? '').toLowerCase().contains(query);
-    }).toList();
-  }
+  List<MovementRecord> get _filteredMovements => const InventoryReportService()
+      .searchMovements(
+        widget.movements,
+        query: _searchController.text,
+        action: switch (_filter) {
+          'Borrow' => MovementAction.borrow,
+          'Return' => MovementAction.returnItem,
+          _ => null,
+        },
+      )
+      .toList();
 
   Future<void> _copyCsv() async {
-    final rows = <String>[
-      'item_name,item_qr,action,borrower,initial_location,moved_from,moved_to,time,description',
-      ..._filteredMovements.map((record) {
-        final actionLabel = record.action == MovementAction.borrow ? 'Borrow' : 'Return';
-        return '"${record.itemName}","${record.itemQrCode}","$actionLabel","${record.actorName}","${record.fromLocation}","${record.fromLocation}","${record.toLocation}","${record.createdAt.toIso8601String()}","${record.description ?? ''}"';
-      }),
-    ];
-    await Clipboard.setData(ClipboardData(text: rows.join('\n')));
+    final csv = const InventoryReportService().historyCsv(_filteredMovements);
+    await Clipboard.setData(ClipboardData(text: csv));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr('CSV riwayat disalin ke clipboard.'))),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(tr('CSV riwayat disalin ke clipboard.'))));
   }
 
   @override
@@ -64,7 +49,7 @@ class _DesktopHistoryPageState extends State<DesktopHistoryPage> {
       children: <Widget>[
         DesktopSectionHeader(
           title: tr('Riwayat'),
-          subtitle: tr('Catatan pergerakan secara rinci.'),
+          subtitle: tr('Menampilkan {count} pergerakan terbaru.', {'count': widget.movements.length}),
         ),
         const SizedBox(height: 18),
         DesktopPanel(
@@ -129,8 +114,8 @@ class _DesktopHistoryPageState extends State<DesktopHistoryPage> {
                         columns: <DataColumn>[
                           DataColumn(label: Text(tr('Nama barang'))),
                           const DataColumn(label: Text('QR')),
-                          DataColumn(label: Text(tr('Lokasi awal'))),
-                          DataColumn(label: Text(tr('Peminjam'))),
+                          DataColumn(label: Text(tr('Aksi'))),
+                          DataColumn(label: Text(tr('Pelaku'))),
                           DataColumn(label: Text(tr('Dari'))),
                           DataColumn(label: Text(tr('Ke'))),
                           DataColumn(label: Text(tr('Waktu'))),
@@ -141,19 +126,15 @@ class _DesktopHistoryPageState extends State<DesktopHistoryPage> {
                             cells: <DataCell>[
                               DataCell(SizedBox(width: 170, child: Text(record.itemName))),
                               DataCell(Text(record.itemQrCode)),
-                              DataCell(SizedBox(width: 120, child: Text(record.fromLocation))),
+                              DataCell(
+                                Text(record.action == MovementAction.borrow ? tr('Pinjam') : tr('Kembali')),
+                              ),
                               DataCell(SizedBox(width: 140, child: Text(record.actorName))),
                               DataCell(SizedBox(width: 120, child: Text(record.fromLocation))),
                               DataCell(SizedBox(width: 120, child: Text(record.toLocation))),
                               DataCell(SizedBox(width: 150, child: Text(formatter.format(record.createdAt)))),
                               DataCell(
-                                SizedBox(
-                                  width: 280,
-                                  child: Text(
-                                    record.description ?? '-',
-                                    softWrap: true,
-                                  ),
-                                ),
+                                SizedBox(width: 280, child: Text(record.description ?? '-', softWrap: true)),
                               ),
                             ],
                           );

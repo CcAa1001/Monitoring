@@ -176,10 +176,10 @@ class _SettingsInfoCard extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: const Color(0xFF5B39EA).withValues(alpha: isDark ? 0.18 : 0.08),
+              color: const Color(0xFF006C5A).withValues(alpha: isDark ? 0.18 : 0.08),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Icon(icon, color: const Color(0xFF5B39EA)),
+            child: Icon(icon, color: const Color(0xFF006C5A)),
           ),
           const SizedBox(height: 14),
           Text(

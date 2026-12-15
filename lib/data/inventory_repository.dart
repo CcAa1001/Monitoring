@@ -1,14 +1,14 @@
 import '../models/allowed_location.dart';
 import '../models/app_user.dart';
-import '../config/app_config.dart';
+import '../models/handover.dart';
 import '../models/item.dart';
 import '../models/item_category.dart';
 import '../models/movement_record.dart';
 import '../models/pairing_session.dart';
-import 'mock_inventory_repository.dart';
-import 'supabase_inventory_repository.dart';
 
 abstract class InventoryRepository {
+  Future<void> endSession();
+  Future<void> confirmHandover(Handover batch);
   Future<List<Item>> getItems();
   Future<void> addItem(Item item);
   Future<void> updateItem(Item item);
@@ -88,14 +88,4 @@ abstract class InventoryRepository {
   /// Each listener gets its own underlying subscription, which is released
   /// when the listener's [StreamSubscription] is cancelled.
   Stream<void> watchInventoryChanges();
-}
-
-class InventoryRepositoryFactory {
-  static Future<InventoryRepository> create() async {
-    if (AppConfig.useSupabase) {
-      return SupabaseInventoryRepository.initialize();
-    }
-
-    return MockInventoryRepository.seeded();
-  }
 }

@@ -40,6 +40,8 @@ class _MobileMonitoringScreenState extends State<MobileMonitoringScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _searchController = TextEditingController();
   late Future<_MobileData> _future;
+  int _request = 0;
+  final _detail = ValueNotifier<_MobileData?>(null);
   int _selectedIndex = 0;
   StreamSubscription<void>? _inventorySubscription;
   _ItemFilter _itemFilter = _ItemFilter.all;
@@ -52,14 +54,15 @@ class _MobileMonitoringScreenState extends State<MobileMonitoringScreen> {
     super.initState();
     _future = _load();
     _inventorySubscription = widget.repository.watchInventoryChanges().listen(
-          (_) => _reloadSilently(),
-          onError: (_) {},
-        );
+      (_) => _reloadSilently(),
+      onError: (_) {},
+    );
   }
 
   @override
   void dispose() {
     _inventorySubscription?.cancel();
+    _detail.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -67,9 +70,11 @@ class _MobileMonitoringScreenState extends State<MobileMonitoringScreen> {
   /// Realtime refresh: fetch first, then swap in the completed data so the
   /// FutureBuilder keeps showing the current list instead of a spinner.
   Future<void> _reloadSilently() async {
+    final request = ++_request;
     try {
       final data = await _load();
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
+      _detail.value = data;
       setState(() {
         _future = Future<_MobileData>.value(data);
       });
@@ -79,31 +84,35 @@ class _MobileMonitoringScreenState extends State<MobileMonitoringScreen> {
   }
 
   Future<_MobileData> _load() async {
-    final items = await widget.repository.getItems();
-    final movements = await widget.repository.getRecentMovements();
+    final (items, movements) = await (
+      widget.repository.getItems(),
+      widget.repository.getRecentMovements(),
+    ).wait;
     return _MobileData(items: items, movements: movements);
   }
 
   Future<void> _refresh() async {
     HapticFeedback.selectionClick();
+    _request++;
     final future = _load();
     setState(() {
       _future = future;
     });
-    await future;
+    try {
+      await future;
+    } catch (_) {
+      // FutureBuilder displays the error and retry action.
+    }
   }
 
   Future<void> _openPairing() async {
     HapticFeedback.mediumImpact();
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => MobilePairScreen(
-          repository: widget.repository,
-          currentUser: widget.currentUser,
-        ),
+        builder: (_) => MobilePairScreen(repository: widget.repository, currentUser: widget.currentUser),
       ),
     );
-    await _refresh();
+    if (mounted) await _refresh();
   }
 
   void _goToTab(int index, {_ItemFilter? filter}) {
@@ -148,6 +157,15 @@ class _MobileMonitoringScreenState extends State<MobileMonitoringScreen> {
                 child: FutureBuilder<_MobileData>(
                   future: _future,
                   builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: FilledButton.icon(
+                          onPressed: _refresh,
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: Text(tr('Tidak dapat terhubung. Coba lagi.')),
+                        ),
+                      );
+                    }
                     if (!snapshot.hasData) {
                       return Center(child: CircularProgressIndicator(color: p.primary));
                     }
@@ -175,10 +193,26 @@ class _MobileMonitoringScreenState extends State<MobileMonitoringScreen> {
                 _goToTab(index);
               },
               items: <MobileNavItem>[
-                MobileNavItem(icon: Icons.home_outlined, selectedIcon: Icons.home_rounded, label: tr('Ringkasan')),
-                MobileNavItem(icon: Icons.inventory_2_outlined, selectedIcon: Icons.inventory_2_rounded, label: tr('Barang')),
-                MobileNavItem(icon: Icons.event_note_outlined, selectedIcon: Icons.event_note_rounded, label: tr('Pergerakan')),
-                MobileNavItem(icon: Icons.person_outline_rounded, selectedIcon: Icons.person_rounded, label: tr('Profil')),
+                MobileNavItem(
+                  icon: Icons.home_outlined,
+                  selectedIcon: Icons.home_rounded,
+                  label: tr('Ringkasan'),
+                ),
+                MobileNavItem(
+                  icon: Icons.inventory_2_outlined,
+                  selectedIcon: Icons.inventory_2_rounded,
+                  label: tr('Barang'),
+                ),
+                MobileNavItem(
+                  icon: Icons.event_note_outlined,
+                  selectedIcon: Icons.event_note_rounded,
+                  label: tr('Pergerakan'),
+                ),
+                MobileNavItem(
+                  icon: Icons.person_outline_rounded,
+                  selectedIcon: Icons.person_rounded,
+                  label: tr('Profil'),
+                ),
               ],
             ),
           );
@@ -235,6 +269,7 @@ class _MobileMonitoringScreenState extends State<MobileMonitoringScreen> {
       _HeroCard(
         readyCount: readyCount,
         totalCount: data.items.length,
+        overdueCount: overdueCount,
         onViewItems: () => _goToTab(1, filter: _ItemFilter.all),
       ),
       const SizedBox(height: 28),
@@ -246,7 +281,9 @@ class _MobileMonitoringScreenState extends State<MobileMonitoringScreen> {
             children: <Widget>[
               const IconTile(icon: Icons.check_circle_rounded, tone: MobileTone.blue),
               const SizedBox(width: 14),
-              Expanded(child: Text(tr('Semua barang ada di rak.'), style: mText(context, 14, color: p.muted))),
+              Expanded(
+                child: Text(tr('Semua barang ada di rak.'), style: mText(context, 14, color: p.muted)),
+              ),
             ],
           ),
         )
@@ -265,7 +302,9 @@ class _MobileMonitoringScreenState extends State<MobileMonitoringScreen> {
       SectionTitle(title: tr('Kategori'), count: categoryNames.length),
       const SizedBox(height: 14),
       if (categoryNames.isEmpty)
-        SoftCard(child: Text(tr('Belum ada barang.'), style: mText(context, 14, color: p.muted)))
+        SoftCard(
+          child: Text(tr('Belum ada barang.'), style: mText(context, 14, color: p.muted)),
+        )
       else
         ...categoryNames.map(
           (name) => Padding(
@@ -278,15 +317,22 @@ class _MobileMonitoringScreenState extends State<MobileMonitoringScreen> {
         title: tr('Pergerakan terbaru'),
         trailing: TextButton(
           onPressed: () => _goToTab(2),
-          style: TextButton.styleFrom(foregroundColor: p.primary, textStyle: mText(context, 13, weight: FontWeight.w500)),
+          style: TextButton.styleFrom(
+            foregroundColor: p.primary,
+            textStyle: mText(context, 13, weight: FontWeight.w500),
+          ),
           child: Text(tr('Lihat semua')),
         ),
       ),
       const SizedBox(height: 8),
       if (data.movements.isEmpty)
-        SoftCard(child: Text(tr('Belum ada pergerakan.'), style: mText(context, 14, color: p.muted)))
+        SoftCard(
+          child: Text(tr('Belum ada pergerakan.'), style: mText(context, 14, color: p.muted)),
+        )
       else
-        ...data.movements.take(3).map(
+        ...data.movements
+            .take(3)
+            .map(
               (record) => Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: _MovementCard(record: record),
@@ -324,13 +370,13 @@ class _MobileMonitoringScreenState extends State<MobileMonitoringScreen> {
     }).toList();
 
     Widget pill(_ItemFilter filter, String label) => Expanded(
-          child: PillChip(
-            label: label,
-            expand: true,
-            selected: _itemFilter == filter,
-            onTap: () => setState(() => _itemFilter = filter),
-          ),
-        );
+      child: PillChip(
+        label: label,
+        expand: true,
+        selected: _itemFilter == filter,
+        onTap: () => setState(() => _itemFilter = filter),
+      ),
+    );
 
     return <Widget>[
       MobileTopBar(title: tr('Barang')),
@@ -363,7 +409,9 @@ class _MobileMonitoringScreenState extends State<MobileMonitoringScreen> {
         SoftCard(
           child: Text(
             query.isNotEmpty
-                ? tr('Belum ada barang yang cocok dengan pencarian. Coba nama barang, kode QR, nomor seri, merek, model, kategori, atau lokasi.')
+                ? tr(
+                    'Belum ada barang yang cocok dengan pencarian. Coba nama barang, kode QR, nomor seri, merek, model, kategori, atau lokasi.',
+                  )
                 : tr('Tidak ada barang dengan status ini.'),
             style: mText(context, 14, color: p.muted, height: 1.5),
           ),
@@ -372,10 +420,67 @@ class _MobileMonitoringScreenState extends State<MobileMonitoringScreen> {
         ...filteredItems.map(
           (item) => Padding(
             padding: const EdgeInsets.only(bottom: 14),
-            child: _ItemCard(item: item),
+            child: InkWell(
+              onTap: () => _itemHistory(item, data),
+              child: _ItemCard(item: item),
+            ),
           ),
         ),
     ];
+  }
+
+  void _itemHistory(Item original, _MobileData data) {
+    _detail.value = data;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => ValueListenableBuilder<_MobileData?>(
+        valueListenable: _detail,
+        builder: (ctx, latest, _) {
+          final current = latest ?? data;
+          final item = current.items.where((e) => e.id == original.id).firstOrNull;
+          if (item == null) {
+            return Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(tr('Kode QR tidak ditemukan di sistem.')),
+            );
+          }
+          final history = current.movements.where((e) => e.itemQrCode == item.qrCode).toList();
+          return SizedBox(
+            height: MediaQuery.sizeOf(ctx).height * .78,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+              children: [
+                Text(item.name, style: Theme.of(ctx).textTheme.titleLarge),
+                SelectableText(item.qrCode),
+                const Divider(height: 24),
+                Text(
+                  '${itemStatusLabel(item)} · ${item.currentLocation}',
+                  style: Theme.of(ctx).textTheme.titleMedium,
+                ),
+                if (item.lastBorrowerName != null) Text("${tr('Peminjam')}: ${item.lastBorrowerName}"),
+                if (item.expectedReturnAt != null)
+                  Text(
+                    tr('Jatuh tempo {date}', {
+                      'date': DateFormat('dd MMM yyyy', dateLocale).format(item.expectedReturnAt!),
+                    }),
+                  ),
+                const SizedBox(height: 20),
+                Text(tr('Riwayat pergerakan'), style: Theme.of(ctx).textTheme.titleMedium),
+                if (history.isEmpty) Text(tr('Belum ada riwayat pergerakan untuk barang ini.')),
+                for (final record in history)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: _MovementCard(record: record),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   // ----------------------------------------------------------- Movements tab
@@ -426,7 +531,9 @@ class _MobileMonitoringScreenState extends State<MobileMonitoringScreen> {
                       child: _DayCard(
                         topLabel: DateFormat('MMM', dateLocale).format(day),
                         mainLabel: '${day.day}',
-                        bottomLabel: sameDay(day, today) ? tr('Hari ini') : DateFormat('EEE', dateLocale).format(day),
+                        bottomLabel: sameDay(day, today)
+                            ? tr('Hari ini')
+                            : DateFormat('EEE', dateLocale).format(day),
                         selected: _movementDay != null && sameDay(day, _movementDay!),
                         onTap: () => setState(() => _movementDay = day),
                       ),
@@ -453,10 +560,12 @@ class _MobileMonitoringScreenState extends State<MobileMonitoringScreen> {
         SoftCard(
           child: Text(
             query.isNotEmpty
-                ? tr('Belum ada pergerakan yang cocok dengan pencarian. Coba nama barang, kode QR, pelaku, atau lokasi.')
+                ? tr(
+                    'Belum ada pergerakan yang cocok dengan pencarian. Coba nama barang, kode QR, pelaku, atau lokasi.',
+                  )
                 : _movementDay != null
-                    ? tr('Belum ada pergerakan pada hari ini.')
-                    : tr('Belum ada pergerakan.'),
+                ? tr('Belum ada pergerakan pada hari ini.')
+                : tr('Belum ada pergerakan.'),
             style: mText(context, 14, color: p.muted, height: 1.5),
           ),
         )
@@ -472,10 +581,7 @@ class _MobileMonitoringScreenState extends State<MobileMonitoringScreen> {
 }
 
 class _MobileData {
-  const _MobileData({
-    required this.items,
-    required this.movements,
-  });
+  const _MobileData({required this.items, required this.movements});
 
   final List<Item> items;
   final List<MovementRecord> movements;
@@ -557,7 +663,8 @@ class _HomeHeader extends StatelessWidget {
 }
 
 class _HeroCard extends StatelessWidget {
-  const _HeroCard({required this.readyCount, required this.totalCount, required this.onViewItems});
+  const _HeroCard({required this.readyCount, required this.totalCount, required this.overdueCount, required this.onViewItems});
+  final int overdueCount;
 
   final int readyCount;
   final int totalCount;
@@ -570,11 +677,14 @@ class _HeroCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
       decoration: BoxDecoration(
-        // Deep brand purple in both themes keeps white text above 4.5:1 contrast.
         color: MobilePalette.light.primary,
         borderRadius: BorderRadius.circular(24),
         boxShadow: <BoxShadow>[
-          BoxShadow(color: MobilePalette.light.primary.withValues(alpha: p.isDark ? 0.45 : 0.30), blurRadius: 24, offset: const Offset(0, 10)),
+          BoxShadow(
+            color: MobilePalette.light.primary.withValues(alpha: p.isDark ? 0.45 : 0.30),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
         ],
       ),
       child: Row(
@@ -587,12 +697,17 @@ class _HeroCard extends StatelessWidget {
                   tr('{ready} dari {total} barang siap dipinjam', {'ready': readyCount, 'total': totalCount}),
                   style: mText(context, 15, color: p.onPrimary, height: 1.4),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 6),
+                Text(
+                  "${tr('Dipinjam')} ${totalCount - readyCount}  ·  ${tr('Terlambat')} $overdueCount",
+                  style: mText(context, 13, color: p.onPrimary, weight: FontWeight.w500),
+                ),
+                const SizedBox(height: 14),
                 FilledButton(
                   onPressed: onViewItems,
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFEEE9FF),
-                    foregroundColor: const Color(0xFF5F33E1),
+                    backgroundColor: Colors.white,
+                    foregroundColor: MobilePalette.light.primary,
                     minimumSize: const Size(0, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 22),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -708,7 +823,12 @@ class _CategoryRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: mText(context, 14, weight: FontWeight.w500)),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: mText(context, 14, weight: FontWeight.w500),
+                ),
                 const SizedBox(height: 4),
                 Text(
                   '${tr('{count} barang', {'count': items.length})} · ${tr('{count} tersedia', {'count': available})}',
@@ -742,7 +862,10 @@ class _ItemCard extends StatelessWidget {
       item.qrCode,
       if ((item.serialNumber ?? '').isNotEmpty) item.serialNumber!,
       if ((item.brand ?? '').isNotEmpty || (item.model ?? '').isNotEmpty)
-        <String>[if ((item.brand ?? '').isNotEmpty) item.brand!, if ((item.model ?? '').isNotEmpty) item.model!].join(' '),
+        <String>[
+          if ((item.brand ?? '').isNotEmpty) item.brand!,
+          if ((item.model ?? '').isNotEmpty) item.model!,
+        ].join(' '),
     ].join(' · ');
     return SoftCard(
       child: Column(
@@ -761,7 +884,7 @@ class _ItemCard extends StatelessWidget {
                   ],
                 ),
               ),
-              IconTile(icon: categoryIcon(item.category), tone: categoryTone(item.category), size: 26),
+              const Icon(Icons.chevron_right_rounded, size: 20),
             ],
           ),
           const SizedBox(height: 6),
@@ -899,7 +1022,13 @@ class _DayCard extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(15),
               boxShadow: selected
-                  ? <BoxShadow>[BoxShadow(color: p.primary.withValues(alpha: 0.30), blurRadius: 14, offset: const Offset(0, 6))]
+                  ? <BoxShadow>[
+                      BoxShadow(
+                        color: p.primary.withValues(alpha: 0.30),
+                        blurRadius: 14,
+                        offset: const Offset(0, 6),
+                      ),
+                    ]
                   : <BoxShadow>[BoxShadow(color: p.cardShadow, blurRadius: 24, offset: const Offset(0, 4))],
             ),
             child: Column(
@@ -907,7 +1036,10 @@ class _DayCard extends StatelessWidget {
               children: <Widget>[
                 if (topLabel.isNotEmpty) Text(topLabel, style: mText(context, 11, color: fg)),
                 const SizedBox(height: 4),
-                Text(mainLabel, style: mText(context, topLabel.isEmpty ? 14 : 19, weight: FontWeight.w600, color: fg)),
+                Text(
+                  mainLabel,
+                  style: mText(context, topLabel.isEmpty ? 14 : 19, weight: FontWeight.w600, color: fg),
+                ),
                 const SizedBox(height: 4),
                 if (bottomLabel.isNotEmpty) Text(bottomLabel, style: mText(context, 11, color: fg)),
               ],
@@ -974,7 +1106,8 @@ class _MobileMenuDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = MobilePalette.of(context);
-    Widget entry(IconData icon, MobileTone tone, String label, VoidCallback onTap, {Widget? trailing}) => Padding(
+    Widget entry(IconData icon, MobileTone tone, String label, VoidCallback onTap, {Widget? trailing}) =>
+        Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: SoftCard(
             onTap: onTap,
@@ -983,7 +1116,9 @@ class _MobileMenuDrawer extends StatelessWidget {
               children: <Widget>[
                 IconTile(icon: icon, tone: tone),
                 const SizedBox(width: 14),
-                Expanded(child: Text(label, style: mText(context, 14, weight: FontWeight.w500))),
+                Expanded(
+                  child: Text(label, style: mText(context, 14, weight: FontWeight.w500)),
+                ),
                 if (trailing != null) trailing,
               ],
             ),

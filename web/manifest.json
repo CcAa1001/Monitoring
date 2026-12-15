@@ -1,12 +1,11 @@
 {
-    "name": "factory_monitoring_app",
-    "short_name": "factory_monitoring_app",
+    "name": "Factory Monitoring",
+    "short_name": "Factory Monitoring",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#103C38",
+    "theme_color": "#103C38",
+    "description": "Monitor equipment, check locations and manage loans and returns.",
     "prefer_related_applications": false,
     "icons": [
         {

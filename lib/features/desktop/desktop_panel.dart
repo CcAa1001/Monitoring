@@ -17,8 +17,8 @@ class DesktopPanel extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: isDark ? const Color(0xFF252B42) : const Color(0xFFECEFF6)),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: isDark ? const Color(0xFF252B42) : const Color(0xFFE0E6EB)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

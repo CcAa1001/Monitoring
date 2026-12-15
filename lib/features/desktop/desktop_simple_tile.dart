@@ -26,10 +26,8 @@ class DesktopSimpleTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1B2236) : const Color(0xFFFBFBFE),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark ? const Color(0xFF2A314B) : const Color(0xFFECEFF6),
-        ),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: isDark ? const Color(0xFF2A314B) : const Color(0xFFDAE5E0)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -38,13 +36,10 @@ class DesktopSimpleTile extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: const Color(0xFF5B39EA).withValues(alpha: isDark ? 0.22 : 0.08),
+              color: const Color(0xFF006C5A).withValues(alpha: isDark ? 0.22 : 0.08),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Icon(
-              Icons.widgets_rounded,
-              color: Color(0xFF5B39EA),
-            ),
+            child: const Icon(Icons.widgets_rounded, color: Color(0xFF006C5A)),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -71,31 +66,28 @@ class DesktopSimpleTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          SizedBox(
-            width: 132,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: <Widget>[
-                if (onHistory != null)
-                  IconButton(
-                    onPressed: onHistory,
-                    icon: const Icon(Icons.history_rounded, size: 20),
-                    tooltip: tr('Riwayat'),
-                  ),
-                if (onEdit != null)
-                  IconButton(
-                    onPressed: onEdit,
-                    icon: const Icon(Icons.edit_rounded, size: 20),
-                    tooltip: tr('Ubah'),
-                  ),
-                if (onDelete != null)
-                  IconButton(
-                    onPressed: onDelete,
-                    icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                    tooltip: tr('Hapus'),
-                  ),
-              ],
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (onHistory != null)
+                IconButton(
+                  onPressed: onHistory,
+                  icon: const Icon(Icons.history_rounded, size: 20),
+                  tooltip: tr('Riwayat'),
+                ),
+              if (onEdit != null)
+                IconButton(
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_rounded, size: 20),
+                  tooltip: tr('Ubah'),
+                ),
+              if (onDelete != null)
+                IconButton(
+                  onPressed: onDelete,
+                  icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                  tooltip: tr('Hapus'),
+                ),
+            ],
           ),
           const SizedBox(width: 12),
           DesktopStatusChip(label: status),

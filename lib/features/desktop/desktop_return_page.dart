@@ -200,7 +200,7 @@ class _DesktopTransactionHero extends StatelessWidget {
                 Text(
                   description,
                   style: const TextStyle(
-                    color: Color(0xFFF0ECFF),
+                    color: Color(0xFFD9F0E9),
                     height: 1.6,
                   ),
                 ),
@@ -260,7 +260,7 @@ class _DesktopTransactionHero extends StatelessWidget {
                   Text(
                     tr('Mode saat ini'),
                     style: const TextStyle(
-                      color: Color(0xFFF0ECFF),
+                      color: Color(0xFFD9F0E9),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -371,8 +371,8 @@ class _DesktopActionCard extends StatelessWidget {
         children: <Widget>[
           CircleAvatar(
             radius: 28,
-            backgroundColor: primary ? const Color(0xFF5B39EA) : const Color(0xFFF0ECFF),
-            foregroundColor: primary ? Colors.white : const Color(0xFF5B39EA),
+            backgroundColor: primary ? const Color(0xFF006C5A) : const Color(0xFFD9F0E9),
+            foregroundColor: primary ? Colors.white : const Color(0xFF006C5A),
             child: Icon(icon),
           ),
           const SizedBox(height: 18),
@@ -438,8 +438,8 @@ class _DesktopProcessStrip extends StatelessWidget {
             children: <Widget>[
               CircleAvatar(
                 radius: 14,
-                backgroundColor: const Color(0xFF5B39EA).withValues(alpha: isDark ? 0.30 : 0.12),
-                foregroundColor: const Color(0xFF5B39EA),
+                backgroundColor: const Color(0xFF006C5A).withValues(alpha: isDark ? 0.30 : 0.12),
+                foregroundColor: const Color(0xFF006C5A),
                 child: Text(
                   '${index + 1}',
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
@@ -569,7 +569,7 @@ class _DesktopHeroMiniStat extends StatelessWidget {
             child: Text(
               label,
               style: const TextStyle(
-                color: Color(0xFFF0ECFF),
+                color: Color(0xFFD9F0E9),
                 fontWeight: FontWeight.w600,
               ),
             ),

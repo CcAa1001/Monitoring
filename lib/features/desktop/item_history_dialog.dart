@@ -1,11 +1,7 @@
 part of 'desktop_shell_screen_v2.dart';
 
 class ItemHistoryDialog extends StatelessWidget {
-  const ItemHistoryDialog({
-    super.key,
-    required this.item,
-    required this.movements,
-  });
+  const ItemHistoryDialog({super.key, required this.item, required this.movements});
 
   final Item item;
   final List<MovementRecord> movements;
@@ -20,9 +16,7 @@ class ItemHistoryDialog extends StatelessWidget {
     ].join('\n');
     await Clipboard.setData(ClipboardData(text: label));
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr('Teks label QR disalin.'))),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Teks label QR disalin.'))));
   }
 
   @override
@@ -79,12 +73,25 @@ class ItemHistoryDialog extends StatelessWidget {
               ),
               if ((item.notes ?? '').isNotEmpty) ...<Widget>[
                 const SizedBox(height: 18),
-                Text(tr('Catatan perawatan'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                Text(
+                  tr('Catatan perawatan'),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                ),
                 const SizedBox(height: 8),
                 Text(item.notes!, style: Theme.of(context).textTheme.bodyMedium),
               ],
+              const SizedBox(height: 16),
+              QrImageView(
+                data: item.qrCode,
+                size: 152,
+                padding: const EdgeInsets.all(18),
+                backgroundColor: Colors.white,
+              ),
               const SizedBox(height: 22),
-              Text(tr('Riwayat pergerakan'), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+              Text(
+                tr('Riwayat pergerakan'),
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              ),
               const SizedBox(height: 12),
               if (movements.isEmpty)
                 Text(tr('Belum ada riwayat pergerakan untuk barang ini.'))
@@ -104,7 +111,9 @@ class ItemHistoryDialog extends StatelessWidget {
                       return DataRow(
                         cells: <DataCell>[
                           DataCell(Text(formatter.format(movement.createdAt))),
-                          DataCell(Text(movement.action == MovementAction.borrow ? tr('Pinjam') : tr('Kembali'))),
+                          DataCell(
+                            Text(movement.action == MovementAction.borrow ? tr('Pinjam') : tr('Kembali')),
+                          ),
                           DataCell(Text(movement.actorName)),
                           DataCell(Text(movement.fromLocation)),
                           DataCell(Text(movement.toLocation)),
@@ -119,25 +128,30 @@ class ItemHistoryDialog extends StatelessWidget {
         ),
       ),
       actions: <Widget>[
+        if (canPrintLabel)
+          OutlinedButton.icon(
+            onPressed: () {
+              if (!printLabel(item)) {
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text(tr('Izinkan jendela cetak pada peramban.'))));
+              }
+            },
+            icon: const Icon(Icons.print_outlined),
+            label: Text(tr('Cetak label QR')),
+          ),
         OutlinedButton.icon(
           onPressed: () => _copyQrLabel(context),
           icon: const Icon(Icons.qr_code_2_rounded),
           label: Text(tr('Salin label QR')),
         ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(tr('Tutup')),
-        ),
+        FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('Tutup'))),
       ],
     );
   }
 }
 
 class _ItemProfileFact extends StatelessWidget {
-  const _ItemProfileFact({
-    required this.label,
-    required this.value,
-  });
+  const _ItemProfileFact({required this.label, required this.value});
 
   final String label;
   final String value;
@@ -151,10 +165,7 @@ class _ItemProfileFact extends StatelessWidget {
         children: <Widget>[
           Text(label, style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 4),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w800),
-          ),
+          Text(value, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w800)),
         ],
       ),
     );

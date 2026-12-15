@@ -1,14 +1,8 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-// Mobile design kit: tokens and building blocks shared by the mobile screens
-// (login, monitoring tabs, pair scanner). Based on the "Task management &
-// to-do list" Figma style: Lexend Deca, primary #5F33E1, soft white cards on a
-// pastel blurred backdrop. Every color has a light and a dark value.
-
+// Shared mobile palette and components.
 class MobilePalette {
   const MobilePalette({
     required this.primary,
@@ -21,14 +15,13 @@ class MobilePalette {
     required this.cardShadow,
     required this.track,
     required this.navBar,
-    required this.blobs,
     required this.isDark,
   });
 
   final Color primary;
   final Color onPrimary;
 
-  /// Light lavender used for badges, selected-pill backgrounds, the nav bar.
+  /// Light tint used for badges, selected-pill backgrounds, the nav bar.
   final Color primarySoft;
   final Color ink;
   final Color muted;
@@ -39,36 +32,33 @@ class MobilePalette {
   /// Empty part of progress rings and bars.
   final Color track;
   final Color navBar;
-  final List<Color> blobs;
   final bool isDark;
 
   static const MobilePalette light = MobilePalette(
-    primary: Color(0xFF5F33E1),
+    primary: Color(0xFF006C5A),
     onPrimary: Colors.white,
-    primarySoft: Color(0xFFEEE9FF),
-    ink: Color(0xFF24252C),
-    muted: Color(0xFF6E6A7C),
-    page: Colors.white,
+    primarySoft: Color(0xFFD9F0E9),
+    ink: Color(0xFF122E2B),
+    muted: Color(0xFF506965),
+    page: Color(0xFFF1F5F3),
     card: Colors.white,
     cardShadow: Color(0x0A000000),
-    track: Color(0xFFEFEDF5),
-    navBar: Color(0xFFEEE9FF),
-    blobs: <Color>[Color(0xFFF7F5C3), Color(0xFFE5DBFF), Color(0xFFD7ECFF), Color(0xFFD9F6E4), Color(0xFFFFE3EF)],
+    track: Color(0xFFDAE7E3),
+    navBar: Color(0xFFD9F0E9),
     isDark: false,
   );
 
   static const MobilePalette dark = MobilePalette(
-    primary: Color(0xFF8B6CFF),
+    primary: Color(0xFF087561),
     onPrimary: Colors.white,
-    primarySoft: Color(0xFF2B2550),
+    primarySoft: Color(0xFF18463E),
     ink: Color(0xFFF2F1F8),
     muted: Color(0xFFA9A5BC),
-    page: Color(0xFF111019),
-    card: Color(0xFF1C1A29),
+    page: Color(0xFF0B1020),
+    card: Color(0xFF141A2B),
     cardShadow: Color(0x33000000),
-    track: Color(0xFF2E2B40),
-    navBar: Color(0xFF1F1C33),
-    blobs: <Color>[Color(0x33605A1E), Color(0x403B2A8C), Color(0x33205080), Color(0x2A1F6E45), Color(0x30803050)],
+    track: Color(0xFF28314B),
+    navBar: Color(0xFF1B2236),
     isDark: true,
   );
 
@@ -95,7 +85,7 @@ class MobileTone {
   static const List<MobileTone> cycle = <MobileTone>[pink, lilac, orange, yellow, blue];
 }
 
-/// Lexend Deca text style in the mobile palette.
+/// Manrope text style in the mobile palette.
 TextStyle mText(
   BuildContext context,
   double size, {
@@ -103,7 +93,7 @@ TextStyle mText(
   Color? color,
   double? height,
 }) {
-  return GoogleFonts.lexendDeca(
+  return TextStyle(fontFamily: 'Manrope',
     fontSize: size,
     fontWeight: weight,
     color: color ?? MobilePalette.of(context).ink,
@@ -111,19 +101,19 @@ TextStyle mText(
   );
 }
 
-/// Theme for mobile screens: Lexend Deca everywhere and design-matching inputs.
+/// Theme for mobile screens: Manrope everywhere and design-matching inputs.
 ThemeData mobileTheme(BuildContext context) {
   final base = Theme.of(context);
   final p = MobilePalette.of(context);
   return base.copyWith(
     scaffoldBackgroundColor: p.page,
-    textTheme: GoogleFonts.lexendDecaTextTheme(base.textTheme).apply(bodyColor: p.ink, displayColor: p.ink),
+    textTheme: base.textTheme.apply(bodyColor: p.ink, displayColor: p.ink),
     colorScheme: base.colorScheme.copyWith(primary: p.primary, surface: p.card),
     inputDecorationTheme: base.inputDecorationTheme.copyWith(
       filled: true,
       fillColor: p.card,
-      hintStyle: GoogleFonts.lexendDeca(color: p.muted, fontSize: 14),
-      labelStyle: GoogleFonts.lexendDeca(color: p.muted, fontSize: 13),
+      hintStyle: TextStyle(fontFamily: 'Manrope',color: p.muted, fontSize: 14),
+      labelStyle: TextStyle(fontFamily: 'Manrope',color: p.muted, fontSize: 13),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
       focusedBorder: OutlineInputBorder(
@@ -134,7 +124,6 @@ ThemeData mobileTheme(BuildContext context) {
   );
 }
 
-/// Page background with soft blurred pastel blobs, as in the design.
 class MobileBackdrop extends StatelessWidget {
   const MobileBackdrop({super.key, required this.child});
 
@@ -143,23 +132,7 @@ class MobileBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = MobilePalette.of(context);
-    Widget blob(double size, Color color) => ImageFiltered(
-          imageFilter: ImageFilter.blur(sigmaX: 50, sigmaY: 50, tileMode: TileMode.decal),
-          child: Container(width: size, height: size, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-        );
-    return ColoredBox(
-      color: p.page,
-      child: Stack(
-        children: <Widget>[
-          Positioned(left: -40, top: -50, child: blob(170, p.blobs[0])),
-          Positioned(right: -60, top: 210, child: blob(190, p.blobs[1])),
-          Positioned(left: 40, top: 230, child: blob(140, p.blobs[2])),
-          Positioned(left: -60, bottom: 160, child: blob(180, p.blobs[3])),
-          Positioned(right: 30, bottom: -40, child: blob(150, p.blobs[4])),
-          Positioned.fill(child: child),
-        ],
-      ),
-    );
+    return ColoredBox(color:p.page,child:SizedBox.expand(child:child));
   }
 }
 
@@ -322,9 +295,8 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: <Widget>[
-        Text(title, style: mText(context, 19, weight: FontWeight.w600)),
+        Expanded(child: Text(title, style: mText(context, 19, weight: FontWeight.w600))),
         if (count != null) ...<Widget>[const SizedBox(width: 8), CountBadge(count: count!)],
-        const Spacer(),
         if (trailing != null) trailing!,
       ],
     );
@@ -564,25 +536,34 @@ class MobileBottomBar extends StatelessWidget {
       return Expanded(
         child: Tooltip(
           message: item.label,
+          excludeFromSemantics: true,
           child: InkResponse(
             onTap: () => onSelected(index),
             radius: 30,
             child: SizedBox(
               height: 56,
-              child: Center(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    boxShadow: selected
-                        ? <BoxShadow>[BoxShadow(color: p.primary.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 5))]
-                        : null,
-                  ),
-                  child: Icon(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
                     selected ? item.selectedIcon : item.icon,
-                    color: selected ? p.primary : p.primary.withValues(alpha: 0.45),
-                    size: 26,
-                    semanticLabel: item.label,
+                    color: selected ? p.primary : p.ink,
+                    size: 23,
                   ),
-                ),
+                  const SizedBox(height: 3),
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(item.label, maxLines: 1, style: mText(context, 11.5,
+                          color: selected ? p.primary : p.ink,
+                          weight: selected ? FontWeight.w700 : FontWeight.w500,
+                        )),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -631,16 +612,9 @@ class MobileBottomBar extends StatelessWidget {
                   child: InkWell(
                     customBorder: const CircleBorder(),
                     onTap: onCenterTap,
-                    child: Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: <BoxShadow>[
-                          BoxShadow(color: p.primary.withValues(alpha: 0.45), blurRadius: 16, offset: const Offset(0, 6)),
-                        ],
-                      ),
-                      child: Icon(Icons.add_rounded, color: p.onPrimary, size: 30),
+                    child: SizedBox.square(
+                      dimension: 52,
+                      child: Icon(Icons.qr_code_scanner_rounded, color: p.onPrimary, size: 28),
                     ),
                   ),
                 ),
@@ -678,7 +652,7 @@ class InitialAvatar extends StatelessWidget {
       decoration: const BoxDecoration(
         shape: BoxShape.circle,
         gradient: LinearGradient(
-          colors: <Color>[Color(0xFF8B6CFF), Color(0xFF5F33E1)],
+          colors: <Color>[Color(0xFF087561), Color(0xFF006C5A)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),

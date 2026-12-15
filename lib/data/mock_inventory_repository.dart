@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../models/allowed_location.dart';
 import '../models/app_user.dart';
+import '../models/handover.dart';
 import '../models/item.dart';
 import '../models/item_category.dart';
 import '../models/movement_record.dart';
@@ -9,17 +10,83 @@ import '../models/pairing_session.dart';
 import 'inventory_repository.dart';
 
 class MockInventoryRepository implements InventoryRepository {
+  @override
+  Future<void> endSession() async {}
+
   MockInventoryRepository({
     required List<Item> items,
     required List<MovementRecord> movements,
     required List<AllowedLocation> locations,
     required List<ItemCategory> categories,
     required List<AppUser> users,
-  })  : _items = items,
-        _movements = movements,
-        _locations = locations,
-        _categories = categories,
-        _users = users;
+  }) : _items = items,
+       _movements = movements,
+       _locations = locations,
+       _categories = List.of(categories),
+       _users = List.of(users);
+
+  // Local rehearsal only. This dataset mirrors seed_library_test.sql.
+  factory MockInventoryRepository.library() {
+    const books = [
+      ('LIB-BK-001', 'Laskar Pelangi', 'Andrea Hirata', 'RAK A1'),
+      ('LIB-BK-002', 'Sang Pemimpi', 'Andrea Hirata', 'RAK A1'),
+      ('LIB-BK-003', 'Bumi Manusia', 'Pramoedya Ananta Toer', 'RAK A2'),
+      ('LIB-BK-004', 'Anak Semua Bangsa', 'Pramoedya Ananta Toer', 'RAK A2'),
+      ('LIB-BK-005', 'Ronggeng Dukuh Paruk', 'Ahmad Tohari', 'RAK A3'),
+      ('LIB-BK-006', 'Cantik Itu Luka', 'Eka Kurniawan', 'RAK A3'),
+      ('LIB-BK-007', 'Laut Bercerita', 'Leila S. Chudori', 'RAK B1'),
+      ('LIB-BK-008', 'Pulang', 'Leila S. Chudori', 'RAK B1'),
+      ('LIB-BK-009', 'Negeri 5 Menara', 'Ahmad Fuadi', 'RAK B2'),
+      ('LIB-BK-010', 'Perahu Kertas', 'Dee Lestari', 'RAK B2'),
+      ('LIB-BK-011', 'Gadis Kretek', 'Ratih Kumala', 'RAK B3'),
+      ('LIB-BK-012', 'Saman', 'Ayu Utami', 'RAK B3'),
+      ('LIB-BK-013', 'Siti Nurbaya', 'Marah Rusli', 'RAK C1'),
+      ('LIB-BK-014', 'Layar Terkembang', 'Sutan Takdir Alisjahbana', 'RAK C1'),
+      ('LIB-BK-015', 'Tenggelamnya Kapal Van der Wijck', 'Hamka', 'RAK C2'),
+      ('LIB-BK-016', 'Atheis', 'Achdiat K. Mihardja', 'RAK C2'),
+      ('LIB-BK-017', 'Burung-Burung Manyar', 'Y.B. Mangunwijaya', 'RAK C3'),
+      ('LIB-BK-018', 'Hujan', 'Tere Liye', 'RAK C3'),
+      ('LIB-BK-019', 'Ayat-Ayat Cinta', 'Habiburrahman El Shirazy', 'RAK A1'),
+      ('LIB-BK-020', 'Filosofi Teras', 'Henry Manampiring', 'RAK B2'),
+    ];
+    return MockInventoryRepository(
+      items: [
+        for (final (qr, title, author, rack) in books)
+          Item(
+            id: qr,
+            qrCode: qr,
+            name: title,
+            category: 'Buku',
+            currentLocation: rack,
+            status: ItemStatus.available,
+            condition: 'Baik',
+            notes: 'Penulis: $author',
+          ),
+      ],
+      movements: [],
+      locations: [
+        for (final code in ['RUANG BACA', 'DIBAWA PULANG', ...books.map((book) => book.$4).toSet()])
+          AllowedLocation(
+            id: code,
+            code: code,
+            type: code.startsWith('RAK ') ? LocationType.rack : LocationType.line,
+            isActive: true,
+          ),
+      ],
+      categories: [const ItemCategory(id: 'books', name: 'Buku', isActive: true)],
+      users: [
+        for (final role in UserRole.values)
+          AppUser(
+            id: role.name,
+            name: 'Demo ${role.name}',
+            badgeId: role.name,
+            role: role,
+            password: 'demo',
+            isActive: true,
+          ),
+      ],
+    );
+  }
 
   factory MockInventoryRepository.seeded() {
     return MockInventoryRepository(
@@ -115,9 +182,30 @@ class MockInventoryRepository implements InventoryRepository {
         ItemCategory(id: 'cat-fixture', name: 'Fixture', isActive: true),
       ],
       users: const <AppUser>[
-        AppUser(id: 'u1', name: 'Christhian', badgeId: 'ADM001', password: 'admin123', role: UserRole.admin, isActive: true),
-        AppUser(id: 'u2', name: 'Budi', badgeId: 'OPR014', password: 'operator123', role: UserRole.operator, isActive: true),
-        AppUser(id: 'u3', name: 'Sinta', badgeId: 'USR022', password: 'viewer123', role: UserRole.viewer, isActive: true),
+        AppUser(
+          id: 'u1',
+          name: 'Christhian',
+          badgeId: 'ADM001',
+          password: 'admin123',
+          role: UserRole.admin,
+          isActive: true,
+        ),
+        AppUser(
+          id: 'u2',
+          name: 'Budi',
+          badgeId: 'OPR014',
+          password: 'operator123',
+          role: UserRole.operator,
+          isActive: true,
+        ),
+        AppUser(
+          id: 'u3',
+          name: 'Sinta',
+          badgeId: 'USR022',
+          password: 'viewer123',
+          role: UserRole.viewer,
+          isActive: true,
+        ),
       ],
     );
   }
@@ -156,6 +244,74 @@ class MockInventoryRepository implements InventoryRepository {
   }
 
   @override
+  Future<void> confirmHandover(Handover batch) async {
+    final session = _pairingSession;
+    if (batch.station != null &&
+        (session == null ||
+            session.code != batch.station ||
+            session.connectedDeviceName == null ||
+            session.pendingScans.any(
+              (e) => e.mode != batch.mode || !batch.lines.any((l) => l.item.qrCode == e.qrCode),
+            ))) {
+      throw StateError('Scan queue changed');
+    }
+    final staged = <int, Item>{};
+    final records = <MovementRecord>[];
+    final now = DateTime.now();
+    for (final line in batch.lines) {
+      final index = _items.indexWhere((i) => i.id == line.item.id);
+      if (index < 0 ||
+          _items[index].status != line.item.status ||
+          _items[index].qrCode != line.item.qrCode ||
+          _items[index].updatedAt != line.item.updatedAt ||
+          _items[index].currentLocation != line.item.currentLocation ||
+          (line.phone && !session!.pendingScans.any((e) => e.qrCode == line.item.qrCode)) ||
+          !_locations.any(
+            (l) =>
+                l.code == line.destination &&
+                l.isActive &&
+                l.type == (batch.borrow ? LocationType.line : LocationType.rack),
+          )) {
+        throw StateError('Inventory or destination changed');
+      }
+      final item = _items[index];
+      staged[index] = item.copyWith(
+        status: batch.borrow ? ItemStatus.borrowed : ItemStatus.available,
+        currentLocation: line.destination,
+        updatedAt: now,
+        lastBorrowerName: batch.borrower?.trim(),
+        clearLastBorrowerName: !batch.borrow,
+        expectedReturnAt: batch.due,
+        clearExpectedReturnAt: !batch.borrow,
+      );
+      records.add(
+        MovementRecord(
+          id: '${now.microsecondsSinceEpoch}-$index',
+          itemName: item.name,
+          itemQrCode: item.qrCode,
+          action: batch.borrow ? MovementAction.borrow : MovementAction.returnItem,
+          actorName: batch.borrow ? batch.borrower!.trim() : batch.operatorName,
+          fromLocation: item.currentLocation,
+          toLocation: line.destination,
+          createdAt: now,
+          description: line.note,
+        ),
+      );
+    }
+    staged.forEach((i, item) => _items[i] = item);
+    _movements.insertAll(0, records);
+    if (batch.station != null) {
+      _pairingSession = PairingSession(
+        code: session!.code,
+        status: PairingSessionStatus.connected,
+        connectedDeviceName: session.connectedDeviceName,
+        activeMode: session.activeMode,
+      );
+    }
+    _notifyInventoryChanged();
+  }
+
+  @override
   Future<void> borrowItem({
     required Item item,
     required String borrowerName,
@@ -164,13 +320,16 @@ class MockInventoryRepository implements InventoryRepository {
     DateTime? expectedReturnAt,
   }) async {
     final index = _items.indexWhere((element) => element.id == item.id);
-    if (index == -1) return;
+    if (index == -1 || _items[index].status != ItemStatus.available) {
+      throw StateError('Inventory changed. Refresh before continuing.');
+    }
 
-    final updatedItem = item.copyWith(
+    final updatedItem = _items[index].copyWith(
       currentLocation: destinationLine,
       status: ItemStatus.borrowed,
       lastBorrowerName: borrowerName,
       expectedReturnAt: expectedReturnAt,
+      clearExpectedReturnAt: expectedReturnAt == null,
     );
 
     _items[index] = updatedItem;
@@ -243,16 +402,11 @@ class MockInventoryRepository implements InventoryRepository {
   }
 
   @override
-  Future<AppUser?> authenticate({
-    required String badgeId,
-    required String password,
-  }) async {
+  Future<AppUser?> authenticate({required String badgeId, required String password}) async {
     try {
       return _users.firstWhere(
         (user) =>
-            user.isActive &&
-            user.badgeId.toUpperCase() == badgeId.toUpperCase() &&
-            user.password == password,
+            user.isActive && user.badgeId.toUpperCase() == badgeId.toUpperCase() && user.password == password,
       );
     } catch (_) {
       return null;
@@ -293,7 +447,7 @@ class MockInventoryRepository implements InventoryRepository {
   Future<void> updateUser(AppUser user) async {
     final index = _users.indexWhere((element) => element.id == user.id);
     if (index == -1) return;
-    _users[index] = user;
+    _users[index] = user.password.isEmpty ? user.copyWith(password: _users[index].password) : user;
   }
 
   @override
@@ -320,17 +474,15 @@ class MockInventoryRepository implements InventoryRepository {
   }
 
   @override
-  Future<PairingSession> setPairingMode({
-    required String sessionCode,
-    required PairActionMode mode,
-  }) async {
-    final session = await getPairingSession(sessionCode);
+  Future<PairingSession> setPairingMode({required String sessionCode, required PairActionMode mode}) async {
+    final session = _pairingSession?.code == sessionCode ? _pairingSession : null;
     if (session == null) {
       throw Exception('Pairing session not found.');
     }
 
+    if (session.pendingScans.any((e) => e.mode != mode)) throw StateError('Finish queue first');
     _pairingSession = session.copyWith(
-      status: PairingSessionStatus.connected,
+      status: session.pendingScans.isEmpty ? PairingSessionStatus.connected : PairingSessionStatus.scanned,
       activeMode: mode,
     );
     return _pairingSession!;
@@ -341,7 +493,7 @@ class MockInventoryRepository implements InventoryRepository {
     required String sessionCode,
     required String deviceName,
   }) async {
-    final session = await getPairingSession(sessionCode);
+    final session = _pairingSession?.code == sessionCode ? _pairingSession : null;
     if (session == null) {
       throw Exception('Pairing session not found.');
     }
@@ -359,13 +511,20 @@ class MockInventoryRepository implements InventoryRepository {
     required String qrCode,
     required PairActionMode mode,
   }) async {
-    final session = await getPairingSession(sessionCode);
+    final session = _pairingSession?.code == sessionCode ? _pairingSession : null;
     if (session == null) {
       throw Exception('Pairing session not found.');
     }
 
+    if (session.connectedDeviceName == null ||
+        session.pendingScans.any((e) => e.mode != mode) ||
+        (mode != PairActionMode.registerItem &&
+            !_items.any((a) => a.qrCode.toUpperCase() == qrCode.toUpperCase()))) {
+      throw StateError('Invalid scan');
+    }
+    if (session.pendingScans.any((e) => e.qrCode.toUpperCase() == qrCode.toUpperCase())) return session;
     final nextScans = <PairingScanEntry>[
-      ...session.pendingScans.where((entry) => entry.qrCode.toUpperCase() != qrCode.toUpperCase()),
+      ...session.pendingScans,
       PairingScanEntry(
         qrCode: qrCode,
         mode: mode,
@@ -384,11 +543,8 @@ class MockInventoryRepository implements InventoryRepository {
   }
 
   @override
-  Future<PairingSession> consumePairingScan({
-    required String sessionCode,
-    required String qrCode,
-  }) async {
-    final session = await getPairingSession(sessionCode);
+  Future<PairingSession> consumePairingScan({required String sessionCode, required String qrCode}) async {
+    final session = _pairingSession?.code == sessionCode ? _pairingSession : null;
     if (session == null) {
       throw Exception('Pairing session not found.');
     }
@@ -402,33 +558,22 @@ class MockInventoryRepository implements InventoryRepository {
       status: nextScans.isEmpty ? PairingSessionStatus.connected : PairingSessionStatus.scanned,
       connectedDeviceName: session.connectedDeviceName,
       lastScannedQr: nextScans.isEmpty ? null : nextScans.last.qrCode,
-      activeMode: nextScans.isEmpty ? null : nextScans.last.mode,
+      activeMode: nextScans.isEmpty ? session.activeMode : nextScans.last.mode,
       pendingScans: nextScans,
     );
     return _pairingSession!;
   }
 
   @override
-  Future<PairingSession> disconnectPairingSession({
-    required String sessionCode,
-  }) async {
-    final session = await getPairingSession(sessionCode);
+  Future<PairingSession> disconnectPairingSession({required String sessionCode}) async {
+    final session = _pairingSession?.code == sessionCode ? _pairingSession : null;
     if (session == null) {
       throw Exception('Pairing session not found.');
     }
 
-    _pairingSession = session.copyWith(
-      status: PairingSessionStatus.waitingForPhone,
-      connectedDeviceName: '',
-      lastScannedQr: '',
-      activeMode: null,
-      pendingScans: const <PairingScanEntry>[],
-    );
-    return PairingSession(
-      code: _pairingSession!.code,
-      status: _pairingSession!.status,
-      pendingScans: _pairingSession!.pendingScans,
-    );
+    if (session.pendingScans.isNotEmpty) throw StateError('Finish queue first');
+    _pairingSession = PairingSession(code: session.code, status: PairingSessionStatus.waitingForPhone);
+    return _pairingSession!;
   }
 
   @override
@@ -439,9 +584,11 @@ class MockInventoryRepository implements InventoryRepository {
     String? description,
   }) async {
     final index = _items.indexWhere((element) => element.id == item.id);
-    if (index == -1) return;
+    if (index == -1 || _items[index].status != ItemStatus.borrowed) {
+      throw StateError('Inventory changed. Refresh before continuing.');
+    }
 
-    final updatedItem = item.copyWith(
+    final updatedItem = _items[index].copyWith(
       currentLocation: rackLocation,
       status: ItemStatus.available,
       clearLastBorrowerName: true,

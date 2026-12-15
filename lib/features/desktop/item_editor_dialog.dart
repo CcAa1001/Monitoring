@@ -49,9 +49,13 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
     _selectedCategory = widget.item?.category.isNotEmpty == true
         ? widget.item!.category
         : (widget.categories.isNotEmpty ? widget.categories.first.name : null);
+    // The server sorts by code. A destination can precede every rack, which
+    // would otherwise create a loan without a borrower on registration.
+    final active = widget.locations.where((location) => location.isActive);
     _selectedLocation = widget.item?.currentLocation.isNotEmpty == true
         ? widget.item!.currentLocation
-        : (widget.locations.isNotEmpty ? widget.locations.first.code : null);
+        : active.where((location) => location.type == LocationType.rack).firstOrNull?.code ??
+              active.firstOrNull?.code;
     _status = widget.item?.status ?? _deriveStatus(_selectedLocation);
   }
 
