@@ -58,13 +58,47 @@ jobs:
           grep -Fq "$SUPABASE_PUBLISHABLE_KEY" build/web/main.dart.js
           test -s build/web/vendor/zxing/index.min.js
 
+      - name: Install Firebase CLI
+        run: npm install --prefix "$RUNNER_TEMP/hosting" --no-audit --no-fund firebase-tools@15.40.0
+
       - name: Deploy to Firebase Hosting
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MONITORING_APP_WEB }}
-          projectId: monitoring-app-web
-          channelId: live
+        shell: bash
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MONITORING_APP_WEB }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$FIREBASE_SERVICE_ACCOUNT" ]]; then
+            echo '::error::Missing FIREBASE_SERVICE_ACCOUNT_MONITORING_APP_WEB repository secret.'
+            exit 1
+          fi
+          umask 077
+          export GOOGLE_APPLICATION_CREDENTIALS="$(mktemp "$RUNNER_TEMP/firebase.XXXXXX")"
+          trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS" firebase-debug.log' EXIT
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          unset FIREBASE_SERVICE_ACCOUNT
+          if ! jq -e '.type == "service_account" and (.client_email | length > 0) and (.private_key | length > 0)' "$GOOGLE_APPLICATION_CREDENTIALS" >/dev/null 2>&1; then
+            echo '::error::The Firebase secret must contain the complete service account JSON.'
+            exit 1
+          fi
+          log="$RUNNER_TEMP/hosting-deploy.log"
+          if ! "$RUNNER_TEMP/hosting/node_modules/.bin/firebase" deploy --only hosting --project monitoring-app-web --non-interactive >"$log" 2>&1; then
+            # Emit only fixed diagnostic messages, never credential or debug output.
+            if grep -Eqi 'invalid_grant|invalid jwt|invalid signature|failed to authenticate|invalid credential|unauthenticated|disabled service account|account not found|unauthorized_client' "$log" firebase-debug.log; then
+              echo '::error::Firebase could not authenticate the service account. Check that the key is valid and enabled.'
+            elif grep -Eqi 'SERVICE_DISABLED|API has not been used|API is not enabled' "$log" firebase-debug.log; then
+              echo '::error::A required Google API is disabled on the Firebase project.'
+            elif grep -Eqi 'permission|forbidden|not authorized|HTTP Error: 403' "$log"; then
+              echo '::error::Firebase denied project or Hosting permission for the configured service account.'
+            elif grep -Eqi 'failed to get firebase project|could not locate project|project not found' "$log"; then
+              echo '::error::The service account cannot access the monitoring-app-web project.'
+            elif grep -Eqi 'site .*not found|HTTP Error: 404|site name|no site' "$log"; then
+              echo '::error::Hosting site monitoring-app-web could not be found.'
+            else
+              echo '::error::Firebase CLI deployment failed. Review the Firebase error in the job log.'
+            fi
+            grep -E '^Error:' "$log" | cut -c1-240 || true
+            exit 1
+          fi
 
       - name: Verify the live client
         run: |
