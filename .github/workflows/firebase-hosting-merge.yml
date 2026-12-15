@@ -74,12 +74,44 @@ jobs:
           umask 077
           export GOOGLE_APPLICATION_CREDENTIALS="$(mktemp "$RUNNER_TEMP/firebase.XXXXXX")"
           trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS" firebase-debug.log' EXIT
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          node <<'NODE'
+          // Accept a service account in JSON, JSON string, or base64 JSON form.
+          // Never print the input, decoded data or parser exceptions in public logs.
+          const fs = require('node:fs');
+          const crypto = require('node:crypto');
+          const fail = (message) => {
+            console.error('::error::'+message);
+            process.exit(1);
+          };
+          function parse(raw) {
+            try {
+              let text = raw.trim();
+              if (/^[A-Za-z0-9+/=\s_-]+$/.test(text)) text = Buffer.from(text, 'base64').toString('utf8').trim();
+              let obj = JSON.parse(text);
+              if (typeof obj === 'string') obj = JSON.parse(obj);
+              return obj;
+            } catch {
+              return null;
+            }
+          }
+          const account = parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+          if (!account) fail('Replace the Firebase repository secret with valid service account JSON. The stored value cannot be parsed.');
+          if (account.type !== 'service_account' || typeof account.private_key !== 'string' ||
+              typeof account.client_email !== 'string' || !account.client_email.endsWith('.gserviceaccount.com'))
+            fail('The Firebase repository secret is not a Google service account JSON file with client_email and private_key.');
+          const privateKey = account.private_key.replaceAll('\\n','\n');
+          try {
+            if (crypto.createPrivateKey(privateKey).asymmetricKeyType !== 'rsa') throw new Error();
+          } catch {
+            fail('The Firebase service account private key is not usable. Replace the repository secret with the original complete JSON.');
+          }
+          fs.writeFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS,JSON.stringify({
+            type: 'service_account', project_id: account.project_id,
+            client_email: account.client_email, private_key: privateKey,
+            private_key_id: account.private_key_id, token_uri: 'https://oauth2.googleapis.com/token'
+          }),{mode:0o600});
+          NODE
           unset FIREBASE_SERVICE_ACCOUNT
-          if ! jq -e '.type == "service_account" and (.client_email | length > 0) and (.private_key | length > 0)' "$GOOGLE_APPLICATION_CREDENTIALS" >/dev/null 2>&1; then
-            echo '::error::The Firebase secret must contain the complete service account JSON.'
-            exit 1
-          fi
           log="$RUNNER_TEMP/hosting-deploy.log"
           if ! "$RUNNER_TEMP/hosting/node_modules/.bin/firebase" deploy --only hosting --project monitoring-app-web --non-interactive >"$log" 2>&1; then
             # Emit only fixed diagnostic messages, never credential or debug output.
