@@ -1,0 +1,80 @@
+name: Package Firebase Hosting 0.2.2
+on:
+  push:
+    branches: [release/hosting-0.2.2]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.0
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Analyze (fails on errors and warnings only)
+        shell: bash
+        run: |
+          if ! flutter analyze --no-fatal-infos 2>&1 | tee "$RUNNER_TEMP/analyze.txt"; then
+            grep -Ei '(^|[[:space:]])(warning|error)[[:space:]]' "$RUNNER_TEMP/analyze.txt" | head -20 | sed 's/^/::error::/' || true
+            exit 1
+          fi
+
+      - name: Build the public research client
+        env:
+          SUPABASE_URL: https://miabzfiyvwbtiknerejd.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_nIz2ZxcPn32IvheN0Q8Vuw_TH3cGTvS
+        run: |
+          flutter build web --release --no-web-resources-cdn \
+            --dart-define=LIBRARY_TRIAL=true --dart-define=RESEARCH_SERVER=true \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_PUBLISHABLE_KEY"
+          grep -Fq "$SUPABASE_URL" build/web/main.dart.js
+          grep -Fq "$SUPABASE_PUBLISHABLE_KEY" build/web/main.dart.js
+          test -s build/web/vendor/zxing/index.min.js
+
+      - name: Assemble and check the Windows and Node.js launchers
+        run: |
+          python3 tool/hosting/package.py
+          node build/hosting/deploy.cjs --check
+          cd build/hosting
+          zip -qr ../Firebase-Hosting-0.2.2.zip .
+          unzip -tq ../Firebase-Hosting-0.2.2.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Firebase-Hosting-0.2.2
+          path: build/hosting/
+          include-hidden-files: true
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packaged-zip
+          path: build/Firebase-Hosting-0.2.2.zip
+          retention-days: 1
+  attach:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packaged-zip
+      - name: Attach archive only to the unpublished hosting draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$(gh release view hosting-0.2.2 --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+          gh release upload hosting-0.2.2 Firebase-Hosting-0.2.2.zip --repo "$GITHUB_REPOSITORY"

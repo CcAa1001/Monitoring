@@ -1,0 +1,39 @@
+// Run from the extracted archive using Node.js 22 LTS or later.
+const fs = require('node:fs');
+const {createHash} = require('node:crypto');
+const {spawnSync} = require('node:child_process');
+const {setTimeout: wait} = require('node:timers/promises');
+const project = 'monitoring-app-web';
+const url = 'https://monitoring-app-web.web.app';
+const file = 'build/web/main.dart.js';
+const hash = data => createHash('sha256').update(data).digest('hex');
+const cli = (...args) => {
+  const result = spawnSync('npx', ['--yes','firebase-tools@15.40.0',...args], {
+    stdio:'inherit', shell:process.platform === 'win32'
+  });
+  if (result.error || result.status !== 0) throw new Error('Firebase CLI gagal. Periksa akun dan hak Firebase Hosting.');
+};
+async function run() {
+  process.chdir(__dirname);
+  if (+process.versions.node.split('.')[0]<22) throw new Error('Pasang Node.js 22 LTS atau lebih baru.');
+  const js=fs.readFileSync(file);
+  if (hash(js)!=='__DIGEST__' || !js.includes('https://miabzfiyvwbtiknerejd.supabase.co') ||
+      JSON.parse(fs.readFileSync('build/web/version.json')).version!=='0.2.2')
+    throw new Error('Periksa berkas hasil ekstraksi.');
+  console.log('Monitoring 0.2.2  /  Firebase Hosting  /  '+url);
+  if (process.argv.includes('--check')) return console.log('Berkas aplikasi sesuai.');
+  cli('login');
+  cli('deploy','--only','hosting','--project',project);
+  for(let i=0;i<8;i++){
+    try {
+      const live=await fetch(url+'/main.dart.js?v='+Date.now(),{signal:AbortSignal.timeout(20000)});
+      if(live.ok && hash(Buffer.from(await live.arrayBuffer()))===hash(js)){
+        console.log('Rilis 0.2.2 terverifikasi di '+url);
+        return;
+      }
+    } catch {}
+    await wait(4000);
+  }
+  throw new Error('Unggahan selesai, tetapi versi publik belum dapat diverifikasi. Periksa Firebase Hosting.');
+}
+run().catch(err=>{console.error(err.message);process.exitCode=1});
