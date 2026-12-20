@@ -1,7 +1,12 @@
-Monitoring 0.2.2 untuk monitoring-app-web.web.app
-Ekstrak ZIP. Gunakan Node.js 22 LTS atau lebih baru dan koneksi internet.
-Windows dapat menjalankan Deploy-Windows.cmd. Di macOS/Linux jalankan node deploy.cjs.
-Masuk di browser dengan akun Google yang memiliki izin Firebase Hosting pada monitoring-app-web.
-Program menjalankan Firebase CLI melalui npm, menerbitkan build/web dan memeriksa versi online.
-Hanya Firebase Hosting yang diperbarui. Jangan kirim kredensial atau token ke chat.
-Jika hanya ingin memeriksa berkas tanpa mengunggah, jalankan node deploy.cjs --check.
+Monitoring 0.2.2 untuk https://monitoring-app-web.web.app/
+
+Windows 10 atau 11 x64
+1. Klik kanan ZIP utama dan pilih Extract All. Buka folder hasil ekstraksi.
+2. Klik dua kali Deploy-Windows.cmd. Biarkan ZIP Node.js di dalam folder apa adanya.
+3. Masuk melalui browser menggunakan akun Google yang memiliki izin Firebase Hosting untuk monitoring-app-web.
+4. Tunggu sampai terminal mengonfirmasi bahwa rilis 0.2.2 terverifikasi.
+
+Node.js portabel hanya digunakan oleh peluncur. Jika arsip Node.js tidak disertakan, peluncur mengunduhnya dari nodejs.org dan memeriksa SHA-256 sebelum menjalankannya. Firebase CLI diambil melalui npm. Koneksi internet diperlukan. Hanya Hosting yang diterbitkan. Jangan bagikan token atau kata sandi.
+
+Untuk memeriksa alat tanpa login atau deploy, jalankan Deploy-Windows.cmd --check dari Command Prompt.
+macOS dan Linux dengan Node.js 22 atau lebih baru dapat menjalankan node deploy.cjs.

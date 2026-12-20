@@ -57,24 +57,60 @@ jobs:
           path: build/hosting/
           include-hidden-files: true
           if-no-files-found: error
+  portable:
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Firebase-Hosting-0.2.2
+          path: Windows Portable
+      - name: Bundle official Node.js and verify its checksum
+        working-directory: Windows Portable
+        shell: pwsh
+        run: |
+          $zip = 'node-v24.24.0-win-x64.zip'
+          Invoke-WebRequest "https://nodejs.org/dist/v24.24.0/$zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc') {
+            throw 'Unexpected Node.js checksum'
+          }
+      - name: Check deployment launcher with no Node.js on PATH
+        shell: cmd
+        working-directory: Windows Portable
+        run: |
+          set "PATH=%SystemRoot%\System32;%SystemRoot%;%SystemRoot%\System32\WindowsPowerShell\v1.0"
+          where node >nul 2>&1 && exit /b 1
+          call Deploy-Windows.cmd --check
+          exit /b %ERRORLEVEL%
       - uses: actions/upload-artifact@v4
         with:
-          name: packaged-zip
-          path: build/Firebase-Hosting-0.2.2.zip
+          name: Monitoring-Windows-Portable
+          path: Windows Portable/
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Archive the verified directory
+        shell: pwsh
+        run: |
+          [IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path 'Windows Portable').Path, (Join-Path $PWD 'Monitoring-Windows-Portable.zip'))
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portable-zip
+          path: Monitoring-Windows-Portable.zip
           retention-days: 1
   attach:
-    needs: package
+    needs: portable
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: packaged-zip
+          name: portable-zip
       - name: Attach archive only to the unpublished hosting draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           test "$(gh release view hosting-0.2.2 --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
-          gh release upload hosting-0.2.2 Firebase-Hosting-0.2.2.zip --repo "$GITHUB_REPOSITORY"
+          gh release upload hosting-0.2.2 Monitoring-Windows-Portable.zip --repo "$GITHUB_REPOSITORY"
