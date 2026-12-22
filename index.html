@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitoring untuk Android · Unduh APK</title>
+<meta name="description" content="Unduh Monitoring untuk Android. Cek ketersediaan barang, pindai kode QR dari HP, dan telusuri riwayat peminjaman.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="assets/icon.png">
+<link rel="stylesheet" href="style.css">
+<script src="store.js" defer></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+ <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+ <symbol id="qr" viewBox="0 0 24 24"><path d="M3 3h6v6H3zm12 0h6v6h-6zM3 15h6v6H3zm12 0v2h2m4-2v2m-6 4h2m4 0h-1v-1"/></symbol>
+ <symbol id="share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><circle cx="6" cy="12" r="3"/><path d="m8.7 10.5 6.6-4m-6.6 7 6.6 4"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+ <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+ <symbol id="cube" viewBox="0 0 24 24"><path d="M12 1 2 6.5v11L12 23l10-5.5v-11ZM2 6.5 12 12l10-5.5M12 12v11M7 3.75l10 5.5"/></symbol>
+</svg>
+<header>
+ <nav class="wrap">
+  <a href="#aplikasi" class="brand"><svg><use href="#cube"/></svg>Monitoring</a>
+  <a href="#tampilan">Tampilan</a><a href="#pasang">Cara pasang</a>
+  <a href="https://monitoring-app-web.web.app/" class="web">Buka versi web <svg><use href="#external"/></svg></a>
+ </nav>
+</header>
+<main class="wrap">
+ <section class="hero" id="aplikasi" aria-label="Unduhan Android">
+  <div class="listing">
+   <div class="identity">
+    <img src="assets/icon.png" width="110" height="110" alt="">
+    <div><h1>Monitoring</h1>
+     <a class="author" href="https://github.com/CcAa1001/Monitoring">CcAa1001</a>
+     <span class="category">Produktivitas</span>
+    </div>
+   </div>
+   <p class="intro">Cek stok barang, pindai kode QR, dan lihat riwayat peminjaman langsung dari HP.</p>
+   <dl>
+    <div><dt>Versi</dt><dd>0.2.3</dd></div>
+    <div><dt>Ukuran APK</dt><dd>74,2 MB</dd></div>
+    <div><dt>Kompatibilitas</dt><dd>Android 7.0+</dd></div>
+   </dl>
+   <div class="actions">
+    <a class="primary" href="https://github.com/CcAa1001/Monitoring/releases/download/android-v0.2.3/Monitoring-0.2.3.apk"><svg><use href="#download"/></svg>Unduh APK</a>
+    <button class="secondary" id="showqr" aria-label="Pindai QR untuk membuka halaman di HP"><svg><use href="#qr"/></svg>Pindai QR</button>
+    <button class="round" id="shareBtn" aria-label="Bagikan tautan aplikasi" title="Bagikan"><svg><use href="#share"/></svg></button>
+   </div>
+  </div>
+  <div class="art" aria-hidden="true">
+   <svg viewBox="0 0 600 390" preserveAspectRatio="none" class="waves">
+    <path fill="#ffffff55" d="M0 210C124 245 200 50 370 110S560 184 600 120V390H0Z"/>
+    <path fill="#9284ff80" d="M0 182C140 187 229 367 385 238S535 67 600 97V390H0Z"/>
+    <path fill="#7861ed" d="M0 291C181 385 205 151 365 246S577 199 600 177V390H0Z"/>
+    <path fill="#553be5" d="M0 265C173 248 291 512 600 223V390H0Z"/>
+   </svg>
+   <div class="phone"><img src="assets/mobile.png" alt=""></div>
+   <img class="stack" src="assets/stack.png" alt="">
+  </div>
+ </section>
+ <section id="tampilan" aria-labelledby="gallery-title">
+  <h2 id="gallery-title">Tampilan aplikasi</h2>
+  <div class="previews">
+   <a href="assets/mobile.png"><span>Dasbor</span><img src="assets/mobile.png" alt="Ringkasan stok dan transaksi terbaru"></a>
+   <a href="assets/mitems.png"><span>Daftar barang</span><img src="assets/mitems.png" alt="Pencarian nama barang dan status pinjaman"></a>
+   <a href="assets/scan.png"><span>Pemindai QR</span><img src="assets/scan.png" alt="Sambungkan pemindai HP ke komputer"></a>
+   <a href="assets/mhistory.png"><span>Riwayat</span><img src="assets/mhistory.png" alt="Pencatatan pinjam dan kembali per tanggal"></a>
+  </div>
+ </section>
+ <section class="info" id="pasang">
+  <div>
+   <h2>Cara memasang di Android</h2>
+   <ol>
+    <li>Ketuk <strong>Unduh APK</strong> di HP. Tunggu sampai unduhan dari GitHub selesai.</li>
+    <li>Buka <strong>Monitoring-0.2.3.apk</strong> dari folder Unduhan. Pastikan sumbernya adalah rilis CcAa1001/Monitoring.</li>
+    <li>Jika diminta, izinkan pemasangan dari aplikasi yang kamu gunakan untuk membuka APK. Ketuk <strong>Instal</strong>, lalu nonaktifkan kembali izin tersebut.</li>
+    <li>Buka Monitoring dan masuk dengan akun yang diberikan pengelola inventaris.</li>
+   </ol>
+  </div>
+  <div>
+   <h2>Informasi aplikasi</h2>
+   <details><summary>Bagaimana cara menyambungkan HP ke PC?</summary><p>Pilih Hubungkan HP di dasbor komputer. Di HP, buka Pemindai dan pilih Pindai QR desktop. Pindai kode yang tampil di komputer atau masukkan kode sambungan. Konfirmasi transaksi di komputer.</p></details>
+   <details><summary>Apa saja yang diperlukan?</summary><p>Gunakan Android 7.0 atau lebih baru, koneksi internet, dan akun Monitoring. Kamera diperlukan saat memindai QR. Halaman unduhan ini tidak meminta kata sandi akun.</p></details>
+   <details><summary>Apakah bisa digunakan di iPhone?</summary><p>APK hanya untuk Android. Di iPhone atau komputer, buka <a href="https://monitoring-app-web.web.app/">Monitoring versi web</a>.</p></details>
+   <details><summary>Bagaimana cara memeriksa file APK?</summary><p>Lihat <a href="https://github.com/CcAa1001/Monitoring/releases/tag/android-v0.2.3">rilis di GitHub</a>. Nilai SHA-256 file untuk versi 0.2.3 harus sama dengan berikut.</p><code>fc197606d3fd93de064a463845b213a7fe0ef64c68b7c11c3cd419a3d4aadc77</code></details>
+  </div>
+ </section>
+</main>
+<footer class="wrap"><span>Monitoring untuk Android</span><a href="https://github.com/CcAa1001/Monitoring/releases">GitHub Releases <svg><use href="#external"/></svg></a></footer>
+<dialog id="qrPanel" aria-labelledby="qrTitle">
+ <button class="close" aria-label="Tutup"><svg><use href="#close"/></svg></button>
+ <h2 id="qrTitle">Buka di HP</h2><p>Arahkan kamera HP ke kode ini untuk membuka halaman unduhan.</p>
+ <img src="assets/qr.svg" width="230" height="230" alt="Kode QR halaman unduhan Monitoring">
+ <a href="https://ccaa1001.github.io/Monitoring/">ccaa1001.github.io/Monitoring/</a>
+</dialog>
+<dialog id="gallery" aria-label="Tampilan layar penuh">
+ <button class="close" aria-label="Tutup"><svg><use href="#close"/></svg></button>
+ <button id="prev" aria-label="Sebelumnya"><svg><use href="#next"/></svg></button>
+ <figure><img alt=""><figcaption aria-live="polite"></figcaption></figure>
+ <button id="nextBtn" aria-label="Berikutnya"><svg><use href="#next"/></svg></button>
+</dialog>
+<div id="notice" role="status"></div>
+</body></html>
