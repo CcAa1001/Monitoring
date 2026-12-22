@@ -2,14 +2,20 @@
 
 ### Monitoring untuk Android
 
-[**Unduh Monitoring 0.2.3 (APK, 74,2 MB)**](https://ccaa1001.github.io/Monitoring/Monitoring-0.2.3.apk)
+[**Unduh Monitoring 0.2.4 (APK, 74,7 MB)**](https://ccaa1001.github.io/Monitoring/Monitoring-0.2.4.apk)
 
 Cek stok barang, sambungkan pemindai QR ke PC, dan lihat riwayat peminjaman di HP.
 
 - Android 7.0 atau lebih baru (ARM, ARM64, x86-64).
 - Memerlukan internet dan akun Monitoring. Akses kamera digunakan untuk memindai QR.
 - Paket Android `id.monitoring.inventaris` dapat dipasang berdampingan dengan Monitoring Uji.
-- Versi aplikasi 0.2.3 (build 5) dengan antarmuka 21.2.
+- Versi aplikasi 0.2.4 (build 6) dengan antarmuka 21.3.
+
+### Perubahan versi 0.2.4
+
+- Memulihkan komponen kamera Android yang hilang dari paket sebelumnya.
+- Menampilkan petunjuk saat izin ditolak dan tombol coba lagi jika kamera gagal terbuka.
+- Menyediakan pilihan memasukkan kode PC langsung dari layar pemindai.
 
 ### Cara memasang
 
