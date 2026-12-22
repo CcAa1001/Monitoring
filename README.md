@@ -2,20 +2,21 @@
 
 ### Monitoring untuk Android
 
-[**Unduh Monitoring 0.2.5 (APK, 74,8 MB)**](https://ccaa1001.github.io/Monitoring/Monitoring-0.2.5.apk)
+[**Unduh Monitoring 0.2.6 (APK, 74,8 MB)**](https://ccaa1001.github.io/Monitoring/Monitoring-0.2.6.apk)
 
 Cek stok barang, sambungkan pemindai QR ke PC, dan lihat riwayat peminjaman di HP.
 
 - Android 7.0 atau lebih baru (ARM, ARM64, x86-64).
 - Memerlukan internet dan akun Monitoring. Akses kamera digunakan untuk memindai QR.
 - Paket Android `id.monitoring.inventaris` dapat dipasang berdampingan dengan Monitoring Uji.
-- Versi aplikasi 0.2.5 (build 7) dengan antarmuka 21.3.
+- Versi aplikasi 0.2.6 (build 8) dengan antarmuka 21.4.
 
-### Perubahan versi 0.2.5
+### Perubahan versi 0.2.6
 
-- Pemindai membuka kamera belakang melalui Camera2 dan membaca QR di perangkat dengan ZXing.
-- Jika kamera gagal dimulai, aplikasi dapat mencoba pemindai cadangan. Kode CAM-25 membantu mengidentifikasi kendala yang masih terjadi.
-- Kompatibilitas dengan kamera fisik POCO X8 Pro Max masih perlu dikonfirmasi.
+- Bingkai pemindai QR berada di tengah pratinjau dan tombol tetap terlihat di layar pendek.
+- Pilih Ungu, Biru, Toska, Plum, atau Grafit melalui profil, lalu pilih **Warna aplikasi**. Pilihan tersimpan di perangkat.
+- Batas kartu dan kolom riwayat lebih jelas di mode terang dan gelap.
+- Posisi bingkai sudah diuji pada tiga ukuran layar virtual. Pengujian di POCO X8 Pro Max masih diperlukan.
 
 ### Cara memasang
 
