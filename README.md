@@ -2,7 +2,7 @@
 
 ### Monitoring untuk Android
 
-[**Unduh Monitoring 0.2.3 (APK, 74,2 MB)**](https://github.com/CcAa1001/Monitoring/releases/download/android-v0.2.3/Monitoring-0.2.3.apk)
+[**Unduh Monitoring 0.2.3 (APK, 74,2 MB)**](https://ccaa1001.github.io/Monitoring/Monitoring-0.2.3.apk)
 
 Cek stok barang, sambungkan pemindai QR ke PC, dan lihat riwayat peminjaman di HP.
 
@@ -18,7 +18,7 @@ Cek stok barang, sambungkan pemindai QR ke PC, dan lihat riwayat peminjaman di H
 3. Pilih **Instal** dan masuk dengan akun dari pengelola inventaris.
 4. Untuk pemindaian, buka [Monitoring di komputer](https://monitoring-app-web.web.app/) dan pilih **Hubungkan HP**. Di HP, buka **Pemindai** lalu pindai QR di komputer.
 
-SHA-256 APK tersedia di berkas `SHA256SUMS.txt`. Sidik jari SHA-256 sertifikat penandatangan adalah `2cf84cc567859d7520f69e536696dc10369d20da76283fba7bccf1da493e1725`.
+SHA-256 APK tersedia di [berkas SHA256SUMS.txt](https://ccaa1001.github.io/Monitoring/SHA256SUMS.txt). Sidik jari SHA-256 sertifikat penandatangan adalah `2cf84cc567859d7520f69e536696dc10369d20da76283fba7bccf1da493e1725`.
 
 ### Tampilan aplikasi
 
